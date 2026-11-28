@@ -1427,6 +1427,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;}
 /* Mode sombre : rouge clair pour le texte, rouge soutenu sous le texte blanc */
 [data-theme=sombre] .db-num{color:var(--red);}
 [data-theme=sombre] .login-btn,[data-theme=sombre] .don-hero,[data-theme=sombre] .don-upload-btn,[data-theme=sombre] .don-action-primary,[data-theme=sombre] .don-copy-btn,[data-theme=sombre] #photo-viewer-dl,[data-theme=sombre] .kpi-mini-total,[data-theme=sombre] .btn-primary,[data-theme=sombre] .btn-red{background:#d42a20!important;border-color:#d42a20!important;color:#fff!important;}
+.mail-statut{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;margin-bottom:8px}.mail-statut.ok{background:var(--green-light);color:var(--green)}.mail-statut.attente{background:var(--bg3);color:var(--text2)}.mail-statut.ko{background:var(--red-light);color:var(--red2)}
 </style>
 <style>
 @keyframes logoSpin{
@@ -2049,12 +2050,22 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;}
           <div class="card-title">Message</div>
           <div class="form-grid">
             <div class="form-group full">
+              <label for="email-modele">Modèle</label>
+              <select id="email-modele" onchange="emailAppliquerModele(this.value)">
+                <option value="">Message libre</option>
+                <option value="bienvenue">Bienvenue à un nouveau membre</option>
+                <option value="cotisation">Rappel de cotisation</option>
+                <option value="rdv">Annonce d'un rendez-vous</option>
+              </select>
+            </div>
+            <div class="form-group full">
               <label>Objet *</label>
               <input id="email-sujet" type="text" placeholder="Objet de l'email…">
             </div>
             <div class="form-group full">
               <label>Corps du message *</label>
               <textarea id="email-corps" style="min-height:140px;" placeholder="Rédigez votre message ici…"></textarea>
+              <div style="font-size:12px;color:var(--text3);margin-top:6px;">Astuce : écrivez <b>{prenom}</b> et il sera remplacé par le prénom de chaque destinataire. Chaque personne reçoit son propre e-mail et ne voit pas les autres adresses.</div>
             </div>
           </div>
 
@@ -2066,16 +2077,17 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;}
                 Ajouter un fichier
                 <input type="file" id="email-fichier" multiple style="display:none;" onchange="emailAjouterFichier(this)">
               </label>
-              <span style="font-size:12px;color:var(--text3);">Les fichiers seront rappelés dans les instructions d'envoi</span>
+              <span style="font-size:12px;color:var(--text3);">600 Ko au total au maximum</span>
             </div>
             <div id="email-fichiers-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
           </div>
 
           <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary" onclick="envoyerEmail()">
+            <button type="button" class="btn btn-primary" id="btn-envoi-direct" onclick="envoyerEmailDirect()">
               <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              Ouvrir dans ma messagerie
+              Envoyer depuis contact@gefais.ch
             </button>
+            <button type="button" class="btn btn-secondary" onclick="envoyerEmail()">Ouvrir dans ma messagerie</button>
             <button type="button" class="btn btn-secondary" onclick="emailCopierDestinataires()">Copier les adresses</button>
             <span id="email-feedback" style="font-size:12px;color:var(--green);display:none;">Copié !</span>
           </div>
@@ -4285,6 +4297,101 @@ function envoyerEmail(){
   window.location.href = mailto;
 }
 
+
+// ── ENVOI DIRECT ─────────────────────────────────────────────────
+// L'extension Firebase « Trigger Email » envoie chaque document déposé dans la
+// collection « mail » depuis contact@gefais.ch (Infomaniak). Les règles Firestore
+// réservent ce dépôt au comité connecté.
+const MAIL_MAX_PJ=600*1024;
+const _MAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function _htmlEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function _mailHtml(texte){
+  const corps=_htmlEsc(texte).replace(/\r?\n/g,'<br>');
+  return '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#141414;max-width:560px">'
+    +'<div style="font-weight:800;font-size:18px;letter-spacing:-.02em;margin-bottom:20px"><span style="color:#d42a20">&#9679;</span> GE-FAIS</div>'
+    +'<div>'+corps+'</div>'
+    +'<hr style="border:0;border-top:1px solid #e2ded5;margin:28px 0 12px">'
+    +'<div style="font-size:12px;color:#6b675f">Association GE-FAIS · Genève · <a href="https://www.gefais.ch" style="color:#6b675f">gefais.ch</a><br>Pour nous répondre, répondez simplement à cet e-mail.</div></div>';
+}
+function _perso(t,m){return String(t||'').replace(/\{prenom\}/g,(m&&m.prenom)||'').replace(/\{nom\}/g,(m&&m.nom)||'');}
+function _lireBase64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(f);});}
+async function _deposerMail(to,subject,text,attachments){
+  const message={subject,text,html:_mailHtml(text)};
+  if(attachments&&attachments.length)message.attachments=attachments;
+  const ref=await db.collection('mail').add({to,message,createdAt:new Date().toISOString(),par:(_authUser&&_authUser.email)||''});
+  return ref.id;
+}
+function _btnEnvoi(enCours){
+  const b=document.getElementById('btn-envoi-direct');if(!b)return;
+  b.disabled=enCours;b.lastChild.textContent=enCours?' Envoi en cours…':' Envoyer depuis contact@gefais.ch';
+}
+function envoyerEmailDirect(){
+  const sujet=document.getElementById('email-sujet').value.trim();
+  const corps=document.getElementById('email-corps').value.trim();
+  if(!emailSelectionnes.size){iosAlert('Sélectionnez au moins un destinataire.');return;}
+  if(!sujet||!corps){iosAlert('Indiquez un objet et un message.');return;}
+  const dest=[...emailSelectionnes].map(id=>membres.find(m=>m.id===id)).filter(m=>m&&_MAIL_RE.test(String(m.email||'').trim()));
+  if(!dest.length){iosAlert('Aucun destinataire sélectionné n\'a d\'adresse e-mail valide.');return;}
+  const total=emailFichiers.reduce((t,f)=>t+f.size,0);
+  if(total>MAIL_MAX_PJ){iosAlert(`Les pièces jointes font ${Math.round(total/1024)} Ko : la limite est de 600 Ko. Retirez un fichier ou partagez-le par un lien.`);return;}
+  if(!db){iosAlert('Pas de connexion à la base pour le moment. Réessayez dans un instant.');return;}
+  const ignores=emailSelectionnes.size-dest.length;
+  iosConfirm(`Envoyer « ${sujet} » à ${dest.length} personne${dest.length>1?'s':''} depuis contact@gefais.ch ?`+(ignores?` (${ignores} personne${ignores>1?'s':''} sans adresse e-mail valide ne recevr${ignores>1?'ont':'a'} rien.)`:''),async()=>{
+    _btnEnvoi(true);
+    const ids=[],echecs=[];
+    try{
+      const pj=await Promise.all(emailFichiers.map(async f=>({filename:f.name,content:await _lireBase64(f),encoding:'base64'})));
+      for(const m of dest){
+        try{ids.push(await _deposerMail(String(m.email).trim(),_perso(sujet,m),_perso(corps,m),pj));}
+        catch(e){console.error(e);echecs.push(m.prenom+' '+m.nom);}
+      }
+    }catch(e){console.error(e);}
+    if(ids.length){
+      emailHistorique.unshift({id:Date.now(),date:new Date().toISOString(),sujet,destinataires:dest.map(m=>m.prenom+' '+m.nom),adresses:dest.map(m=>m.email),corps,fichiers:emailFichiers.map(f=>f.name),direct:true,mailIds:ids});
+      save('gef_email_historique',emailHistorique);
+      emailFichiers=[];renderEmailFichiers();
+      document.getElementById('email-sujet').value='';document.getElementById('email-corps').value='';document.getElementById('email-modele').value='';
+      emailSelectionnes.clear();renderEmailDestinataires();renderEmailHistorique();
+    }
+    _btnEnvoi(false);
+    if(echecs.length)iosAlert(`${ids.length} e-mail${ids.length>1?'s':''} parti${ids.length>1?'s':''}. Échec pour : ${echecs.join(', ')}. Vérifiez la connexion et réessayez pour ces personnes.`,'Envoi incomplet');
+    else showToast(`${ids.length} e-mail${ids.length>1?'s':''} en cours d'envoi`,'✉️','success');
+  },{confirmLabel:'Envoyer',title:'Envoyer l\'e-mail'});
+}
+
+const _MODELES={
+  bienvenue:()=>({sujet:'Bienvenue chez GE-FAIS',corps:'Bonjour {prenom},\n\nLe comité a validé votre adhésion : bienvenue dans l\'association GE-FAIS !\n\nVous recevrez par e-mail les dates des prochains rendez-vous. La cotisation annuelle est de 50 CHF, à régler par virement sur le compte de l\'association :\nIBAN CH58 0021 5215 3246 9901 V (Association GE-FAIS)\n\nPour toute question, répondez simplement à cet e-mail.\n\nÀ très bientôt,\nLe comité de GE-FAIS'}),
+  cotisation:()=>{const a=new Date().getFullYear();return{sujet:`Cotisation ${a} GE-FAIS`,corps:`Bonjour {prenom},\n\nPetit rappel amical : votre cotisation ${a} de 50 CHF ne nous est pas encore parvenue.\n\nVous pouvez la régler par virement :\nIBAN CH58 0021 5215 3246 9901 V (Association GE-FAIS)\n\nSi vous l'avez déjà payée, merci de ne pas tenir compte de ce message.\n\nMerci pour votre soutien,\nLe comité de GE-FAIS`};},
+  rdv:()=>{const auj=new Date().toISOString().slice(0,10);const e=events.filter(x=>x.date>=auj).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    const quoi=e?(e.nom||e.type||'Rendez-vous'):'[nom du rendez-vous]';
+    const quand=e?new Date(e.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long'}):'[date]';
+    return{sujet:`${quoi} · ${quand}`,corps:`Bonjour {prenom},\n\nProchain rendez-vous de l'association :\n${quoi}, le ${quand}.\nHeure et lieu : [à compléter]\n\nMerci de nous dire si vous serez présent·e en répondant à cet e-mail.\n\nÀ bientôt,\nLe comité de GE-FAIS`};}
+};
+function emailAppliquerModele(cle){
+  if(!cle||!_MODELES[cle])return;
+  const appliquer=()=>{const m=_MODELES[cle]();document.getElementById('email-sujet').value=m.sujet;document.getElementById('email-corps').value=m.corps;};
+  const dejaEcrit=document.getElementById('email-corps').value.trim()||document.getElementById('email-sujet').value.trim();
+  if(dejaEcrit)iosConfirm('Remplacer l\'objet et le message par ce modèle ?',appliquer,{confirmLabel:'Remplacer'});else appliquer();
+}
+
+// Statut de livraison des e-mails envoyés (champ « delivery » écrit par l'extension)
+async function _majStatutsMails(){
+  if(!db)return;
+  const cibles=[...document.querySelectorAll('.mail-statut[data-hist]')].slice(0,10);
+  for(const el of cibles){
+    const e=emailHistorique.find(x=>String(x.id)===el.dataset.hist);if(!e||!e.mailIds)continue;
+    let ok=0,ko=0,attente=0,err='';
+    for(const id of e.mailIds){
+      try{const d=await db.collection('mail').doc(id).get();const st=d.exists&&d.data().delivery?d.data().delivery.state:'PENDING';
+        if(st==='SUCCESS')ok++;else if(st==='ERROR'){ko++;err=err||String(d.data().delivery.error||'');}else attente++;}
+      catch(x){attente++;}
+    }
+    const n=e.mailIds.length;
+    el.className='mail-statut '+(ko?'ko':attente?'attente':'ok');
+    el.textContent=ko?`Échec pour ${ko} sur ${n}`+(err?` : ${err.slice(0,120)}`:''):attente?`Envoi en cours (${ok} sur ${n} reçus par le serveur)`:`Envoyé à ${n} personne${n>1?'s':''}`;
+  }
+}
+
 function emailCopierDestinataires(){
   const adresses = [...emailSelectionnes].map(id=>membres.find(m=>m.id===id)).filter(m=>m&&m.email).map(m=>m.email);
   if(!adresses.length){ iosAlert('Aucun destinataire avec email.'); return; }
@@ -4309,12 +4416,13 @@ function renderEmailHistorique(){
     <div class="card" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
         <div style="flex:1;min-width:0;">
-          <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;">${e.sujet}</div>
-          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">${fmtDateTime(e.date)}</div>
+          <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;">${_e(e.sujet)}</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">${fmtDateTime(e.date)} · ${e.direct?'envoyé depuis contact@gefais.ch':'ouvert dans la messagerie'}</div>
+          ${e.direct&&e.mailIds?`<div class="mail-statut attente" data-hist="${e.id}">Vérification de l'envoi…</div>`:''}
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
-            ${e.destinataires.map(n=>`<span style="font-size:11px;padding:2px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;color:var(--text2);">${n}</span>`).join('')}
+            ${e.destinataires.map(n=>`<span style="font-size:11px;padding:2px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;color:var(--text2);">${_e(n)}</span>`).join('')}
           </div>
-          ${e.fichiers&&e.fichiers.length ? `<div style="font-size:11px;color:var(--text3);">📎 ${e.fichiers.join(', ')}</div>` : ''}
+          ${e.fichiers&&e.fichiers.length ? `<div style="font-size:11px;color:var(--text3);">📎 ${e.fichiers.map(_e).join(', ')}</div>` : ''}
           <div style="font-size:12px;color:var(--text2);margin-top:8px;padding:10px;background:var(--bg3);border-radius:var(--radius);white-space:pre-wrap;max-height:80px;overflow:hidden;text-overflow:ellipsis;">${_e(e.corps)}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -4323,6 +4431,7 @@ function renderEmailHistorique(){
         </div>
       </div>
     </div>`).join('');
+  _majStatutsMails();
 }
 
 function emailSupprimerHistorique(id){
@@ -5346,6 +5455,7 @@ async function renderDemandes(){
           ${d.dateValidation?`<div style="font-size:11px;color:var(--text3);">${new Date(d.dateValidation).toLocaleDateString('fr-CH',{day:'2-digit',month:'long',year:'numeric'})}</div>`:''}
         </div>
         <button type="button" onclick="regenererPDF('${safeId}')" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:0 16px;border-radius:14px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;flex-shrink:0;">PDF</button>
+        <button type="button" onclick="proposerBienvenue('${safeId}')" title="${d.bienvenueEnvoyee?'E-mail de bienvenue déjà envoyé : renvoyer':'Envoyer l\'e-mail de bienvenue'}" style="background:${d.bienvenueEnvoyee?'var(--bg3)':'var(--red)'};border:1px solid ${d.bienvenueEnvoyee?'var(--border)':'var(--red)'};color:${d.bienvenueEnvoyee?'var(--text2)':'#fff'};padding:0 16px;border-radius:14px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;flex-shrink:0;">${d.bienvenueEnvoyee?'Renvoyer':'Bienvenue'}</button>
       </div>`:isRefusee?`
       <div style="padding:0 16px 16px;">
         <div style="background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.2);border-radius:14px;padding:14px 16px;">
@@ -5443,12 +5553,37 @@ async function confirmerSignature(){
         const sigP=isPresident?sigData:d.sigPresident;
         const sigV=isPresident?d.sigVp:sigData;
         _genererPDFValidation(d,sigP,sigV,true);
+        setTimeout(()=>proposerBienvenue(d.id),600);
       },300);
     } else {
       showToast(`Signature ${isPresident?'du Président':'de la VP'} enregistrée ✓`,'✍️','success');
     }
     renderDemandes();
   }catch(e){showToast('Erreur','⚠️','warn');console.error(e);}
+}
+
+
+// E-mail de bienvenue au nouveau membre, avec son bulletin d'adhésion validé en PDF
+function proposerBienvenue(id){
+  const d=_demandesData.find(x=>x.id===id);if(!d)return;
+  const email=String(d.email||'').trim();
+  if(!_MAIL_RE.test(email)){iosAlert('Cette demande n\'a pas d\'adresse e-mail valide.');return;}
+  if(!db){iosAlert('Pas de connexion à la base pour le moment.');return;}
+  iosConfirm(`Envoyer l'e-mail de bienvenue à ${d.prenom||''} ${d.nom||''} (${email}), avec son bulletin d'adhésion en PDF ?`,async()=>{
+    try{
+      const m=_MODELES.bienvenue();const qui={prenom:d.prenom,nom:d.nom};
+      let pj=[];let sansPdf=false;
+      try{const p=_genererPDFValidation(d,d.sigPresident||null,d.sigVp||null,true,{base64:true});if(p&&p.content&&p.content.length<850000)pj=[{filename:p.filename,content:p.content,encoding:'base64'}];else sansPdf=true;}catch(x){console.error(x);sansPdf=true;}
+      const mid=await _deposerMail(email,_perso(m.sujet,qui),_perso(m.corps,qui),pj);
+      emailHistorique.unshift({id:Date.now(),date:new Date().toISOString(),sujet:m.sujet,destinataires:[`${d.prenom||''} ${d.nom||''}`.trim()],adresses:[email],corps:_perso(m.corps,qui),fichiers:pj.map(x=>x.filename),direct:true,mailIds:[mid]});
+      save('gef_email_historique',emailHistorique);
+      const idx=_demandesData.findIndex(x=>x.id===id);if(idx>=0)_demandesData[idx].bienvenueEnvoyee=new Date().toISOString();
+      try{await db.collection('gef_demandes').doc(id).update({bienvenueEnvoyee:new Date().toISOString()});}catch(x){}
+      renderDemandes();
+      if(sansPdf)iosAlert('E-mail de bienvenue envoyé, mais sans le PDF (trop lourd). Vous pouvez le transmettre séparément.','Envoyé');
+      else showToast('E-mail de bienvenue envoyé','✉️','success');
+    }catch(e){console.error(e);iosAlert('L\'e-mail n\'a pas pu partir. Vérifiez votre connexion et réessayez.');}
+  },{confirmLabel:'Envoyer',title:'Bienvenue'});
 }
 
 async function regenererPDF(id){
@@ -5459,7 +5594,7 @@ async function regenererPDF(id){
 // Logo officiel (version blanche) pour les PDF, préchargé en arrière-plan
 let _LOGO_PDF_BLANC=null;
 fetch('../images/logo-horizontal-blanc.png').then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const fr=new FileReader();fr.onload=()=>{_LOGO_PDF_BLANC=fr.result;};fr.readAsDataURL(b);}).catch(()=>{});
-function _genererPDFValidation(d,sigPres,sigVp,validated=true){
+function _genererPDFValidation(d,sigPres,sigVp,validated=true,opts={}){
   const {jsPDF}=window.jspdf;if(!jsPDF)return showToast('jsPDF non chargé','⚠️');
   const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const W=210,margin=20;
@@ -5563,6 +5698,7 @@ function _genererPDFValidation(d,sigPres,sigVp,validated=true){
 
   // ── SAUVEGARDER + TÉLÉCHARGER ─────────────────────────────────────
   const fileName=`adhesion_gefais_${(d.nom||'membre').toLowerCase()}_valide.pdf`;
+  if(opts.base64)return{filename:fileName,content:doc.output('datauristring').split(',')[1]||''};
 
   // Sauvegarder dans la fiche du membre
   const membreIdx=membres.findIndex(m=>
