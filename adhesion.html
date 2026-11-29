@@ -678,94 +678,10 @@ $('form').addEventListener('submit',async e=>{
   }
 });
 
-// Logo officiel pour le PDF, préchargé en arrière-plan
-let LOGO_PDF=null;const LOGO_RATIO=849/208;
-fetch('images/logo-horizontal-noir.png').then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const fr=new FileReader();fr.onload=()=>{LOGO_PDF=fr.result;};fr.readAsDataURL(b);}).catch(()=>{});
-
-// ── Récapitulatif PDF ───────────────────────────────────────────────
+// ── Récapitulatif PDF (même modèle que le bulletin validé de l'espace comité) ──
 $('btn-pdf').addEventListener('click',()=>{
-  if(!window.jspdf||!formData){alert('Le PDF ne peut pas être généré pour le moment. Réessayez dans quelques secondes.');return;}
-  const {jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const W=210,M=20;
-  const INK=[20,20,20],MUTED=[106,106,102],LINE=[220,218,212],RED=[212,42,32];
-
-  // Logo officiel (image préchargée) ; à défaut, l'anneau dessiné et le nom en texte
-  if(LOGO_PDF){
-    doc.addImage(LOGO_PDF,'PNG',M,14,11*LOGO_RATIO,11,'logo','FAST');
-    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...MUTED);
-    doc.text('« Ensemble, faisons qu\'un » · Genève · gefais.ch',M,32);
-  }else{
-  const LRED=[238,30,39],LYEL=[253,201,21]; // couleurs du logo officiel
-  const dots=[[20.24,3.56,2.8,INK],[28.72,5.76,2.52,INK],[35.24,11.6,2.16,INK],[37.88,19.92,2.12,INK],[35.72,28.56,2.04,INK],[29.2,34.64,1.84,INK],[20.48,37.48,1.76,INK],[12.08,35.4,1.84,INK],[5.76,29.44,2.68,INK],[3.36,20.8,3.36,LYEL],[5.36,12.28,3.32,LRED],[11.64,6.04,2.84,INK]];
-  const s=0.42;
-  dots.forEach(([cx,cy,r,c])=>{doc.setFillColor(...c);doc.circle(M+cx*s,16+cy*s,r*s,'F');});
-  doc.setTextColor(...INK);doc.setFont('helvetica','bold');doc.setFontSize(15);
-  doc.text('Association GE-FAIS',M+21,21);
-  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...MUTED);
-  doc.text('« Ensemble, faisons qu\'un » · Genève · gefais.ch',M+21,27);
-  }
-
-  doc.setDrawColor(...RED);doc.setLineWidth(0.8);doc.line(M,40,W-M,40);
-
-  doc.setTextColor(...INK);doc.setFont('helvetica','bold');doc.setFontSize(20);
-  doc.text('Demande d\'adhésion',M,54);
-  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...MUTED);
-  const dateTxt=new Date(formData.date).toLocaleDateString('fr-CH',{day:'numeric',month:'long',year:'numeric'});
-  doc.text('Envoyée le '+dateTxt+' · Statut : en attente de validation par le comité',M,61);
-
-  let y=76;
-  function section(title){
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(...RED);
-    doc.text(title.toUpperCase(),M,y);y+=4;
-    doc.setDrawColor(...LINE);doc.setLineWidth(0.3);doc.line(M,y,W-M,y);y+=7;
-  }
-  function row(label,value){
-    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...MUTED);
-    doc.text(label,M,y);
-    doc.setTextColor(...INK);
-    const lines=doc.splitTextToSize(value||'—',W-M*2-55);
-    doc.text(lines,M+55,y);
-    y+=Math.max(1,lines.length)*5+3;
-  }
-
-  section('Coordonnées');
-  row('Prénom',formData.prenom);
-  row('Nom',formData.nom);
-  row('Adresse',formData.adresse+', '+formData.npa+' '+formData.localite);
-  row('E-mail',formData.email);
-  row('Téléphone',formData.tel);
-  y+=4;
-  section('Statut');
-  const labels={'Actif':'Membre actif','Actif Suisse':'Membre actif suisse','Passif':'Membre passif'};
-  row('Statut choisi',labels[formData.type]||formData.type);
-  row('Cotisation annuelle','50 CHF');
-  if(formData.motivation)row('Motivation',formData.motivation);
-  y+=4;
-  section('Engagement');
-  row('Statuts et charte','Accepte de respecter les statuts et la charte éthique et de valeurs, et de verser la cotisation annuelle');
-  row('Données','Accepte leur utilisation par le comité pour la gestion des membres');
-  y+=6;
-  section('Signatures');
-
-  const bw=52,bh=26,cols=[M,M+59,M+118];
-  const sigs=[['Membre',formData.prenom+' '+formData.nom,formData.signature],['Président','Louka Pasche',null],['Vice-présidente','Sana Janezic',null]];
-  sigs.forEach(([role,name,img],i)=>{
-    const x=cols[i];
-    doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...MUTED);
-    doc.text(role.toUpperCase(),x,y);
-    doc.setDrawColor(...LINE);doc.setLineWidth(0.3);doc.rect(x,y+3,bw,bh);
-    if(img){try{doc.addImage(img,'PNG',x+1,y+4,bw-2,bh-2,undefined,'FAST');}catch(e){}}
-    else{doc.setFont('helvetica','italic');doc.setFontSize(8);doc.setTextColor(170,170,165);doc.text('En attente',x+bw/2,y+3+bh/2+1,{align:'center'});}
-    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...INK);
-    doc.text(name,x,y+bh+9);
-  });
-
-  doc.setDrawColor(...LINE);doc.setLineWidth(0.3);doc.line(M,280,W-M,280);
-  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MUTED);
-  doc.text('Association GE-FAIS · Genève · gefais.ch · contact@gefais.ch',M,286);
-  doc.text('Document généré automatiquement lors de la demande d\'adhésion',W-M,286,{align:'right'});
-
+  if(!window.jspdf||!window.gefaisPDF||!formData){alert('Le PDF ne peut pas être généré pour le moment. Réessayez dans quelques secondes.');return;}
+  const doc=gefaisPDF(formData,{statut:'attente'});
   const safe=(formData.nom||'membre').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-');
   doc.save('demande-adhesion-gefais-'+safe+'.pdf');
 });
@@ -822,5 +738,6 @@ $('btn-pdf').addEventListener('click',()=>{
 })();
 </script>
 <script src="animations.js" defer></script>
+<script src="pdf-adhesion.js" defer></script>
 </body>
 </html>
