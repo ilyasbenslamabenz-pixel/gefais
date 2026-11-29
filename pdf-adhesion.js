@@ -34,12 +34,11 @@
     return d.toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  window.gefaisPDF = function (d, opt) {
-    opt = opt || {};
+  // Boîte à outils commune à tous les PDF de GE-FAIS (bulletin, facture, quittance, comptes)
+  function kit() {
     var jsPDF = window.jspdf && window.jspdf.jsPDF; if (!jsPDF) throw new Error('jsPDF non chargé');
     var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    var W = 210, M = 20, C = W - 2 * M, valide = opt.statut === 'validee';
-
+    var W = 210, M = 20, C = W - 2 * M;
     // Polices du site (Archivo pour les titres, Hanken Grotesk pour le texte), Helvetica à défaut
     var ok = false;
     if (polices) {
@@ -50,29 +49,51 @@
         ok = true;
       } catch (e) { ok = false; }
     }
-    function titre(t) { doc.setFont(ok ? 'Archivo' : 'helvetica', 'bold'); doc.setFontSize(t); doc.setCharSpace(ok ? -0.02 * t / 3 : 0); }
-    function texte(t) { doc.setFont(ok ? 'Hanken' : 'helvetica', 'normal'); doc.setFontSize(t); doc.setCharSpace(0); }
-    function gras(t) { doc.setFont(ok ? 'Hanken' : 'helvetica', 'bold'); doc.setFontSize(t); doc.setCharSpace(0); }
-    function couleur(c) { doc.setTextColor(c[0], c[1], c[2]); }
-    function trait(y, c, e) { c = c || LINE; doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(e || 0.25); doc.line(M, y, W - M, y); }
+    var k = { doc: doc, W: W, M: M, C: C, polices: ok,
+      INK: INK, INK2: INK2, MUTED: MUTED, LINE: LINE, PAPER: PAPER, RED: RED, GOLD: GOLD, LRED: LRED, LYEL: LYEL, IBAN: IBAN, ROLES: ROLES, dateLongue: dateLongue };
+    k.titre = function (t) { doc.setFont(ok ? 'Archivo' : 'helvetica', 'bold'); doc.setFontSize(t); doc.setCharSpace(ok ? -0.02 * t / 3 : 0); };
+    k.texte = function (t) { doc.setFont(ok ? 'Hanken' : 'helvetica', 'normal'); doc.setFontSize(t); doc.setCharSpace(0); };
+    k.gras = function (t) { doc.setFont(ok ? 'Hanken' : 'helvetica', 'bold'); doc.setFontSize(t); doc.setCharSpace(0); };
+    k.couleur = function (c) { doc.setTextColor(c[0], c[1], c[2]); };
+    k.trait = function (y, c, e, x1, x2) { c = c || LINE; doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(e || 0.25); doc.line(x1 == null ? M : x1, y, x2 == null ? W - M : x2, y); };
+    // En-tête : logo officiel, filet noir épais comme sur le site
+    k.entete = function () {
+      if (logo) {
+        doc.addImage(logo, 'PNG', M, 15, 10 * (1698 / 416), 10, 'logo', 'FAST');
+      } else {
+        var P = [[20.24, 3.56, 2.8], [28.72, 5.76, 2.52], [35.24, 11.6, 2.16], [37.88, 19.92, 2.12], [35.72, 28.56, 2.04], [29.2, 34.64, 1.84], [20.48, 37.48, 1.76], [12.08, 35.4, 1.84], [5.76, 29.44, 2.68], [3.36, 20.8, 3.36], [5.36, 12.28, 3.32], [11.64, 6.04, 2.84]];
+        P.forEach(function (p, i) { var c = i === 10 ? LRED : i === 9 ? LYEL : INK; doc.setFillColor(c[0], c[1], c[2]); doc.circle(M + p[0] * 0.26, 15 + p[1] * 0.26, p[2] * 0.26, 'F'); });
+        k.titre(15); k.couleur(INK); doc.text('GE-FAIS', M + 13, 22.5);
+      }
+      k.texte(8.5); k.couleur(MUTED);
+      doc.text('gefais.ch', W - M, 19, { align: 'right' });
+      doc.text('contact@gefais.ch', W - M, 23.5, { align: 'right' });
+      k.trait(32, INK, 0.7);
+    };
+    // Petit trait suivi d'un sur-titre, comme les « kickers » du site
+    k.kicker = function (txt, y) {
+      doc.setDrawColor(INK2[0], INK2[1], INK2[2]); doc.setLineWidth(0.3); doc.line(M, y - 1.2, M + 8, y - 1.2);
+      k.texte(9.5); k.couleur(INK2); doc.text(txt, M + 11, y);
+    };
+    k.pied = function (y) {
+      y = y || 281;
+      k.trait(y);
+      k.texte(8); k.couleur(MUTED); doc.text('Association GE-FAIS · Genève · gefais.ch · contact@gefais.ch', M, y + 6);
+      k.titre(9.5); k.couleur(INK); doc.text('Ensemble, faisons qu’un.', W - M, y + 6, { align: 'right' });
+    };
+    return k;
+  }
+  window.gefaisKit = kit;
 
-    // ── En-tête : logo officiel, filet noir épais comme sur le site
-    if (logo) {
-      doc.addImage(logo, 'PNG', M, 15, 10 * (1698 / 416), 10, 'logo', 'FAST');
-    } else {
-      var P = [[20.24, 3.56, 2.8], [28.72, 5.76, 2.52], [35.24, 11.6, 2.16], [37.88, 19.92, 2.12], [35.72, 28.56, 2.04], [29.2, 34.64, 1.84], [20.48, 37.48, 1.76], [12.08, 35.4, 1.84], [5.76, 29.44, 2.68], [3.36, 20.8, 3.36], [5.36, 12.28, 3.32], [11.64, 6.04, 2.84]];
-      P.forEach(function (p, i) { var c = i === 10 ? LRED : i === 9 ? LYEL : INK; doc.setFillColor(c[0], c[1], c[2]); doc.circle(M + p[0] * 0.26, 15 + p[1] * 0.26, p[2] * 0.26, 'F'); });
-      titre(15); couleur(INK); doc.text('GE-FAIS', M + 13, 22.5);
-    }
-    texte(8.5); couleur(MUTED);
-    doc.text('gefais.ch', W - M, 19, { align: 'right' });
-    doc.text('contact@gefais.ch', W - M, 23.5, { align: 'right' });
-    trait(32, INK, 0.7);
+  window.gefaisPDF = function (d, opt) {
+    opt = opt || {};
+    var k = kit(), doc = k.doc, W = k.W, M = k.M, C = k.C, valide = opt.statut === 'validee';
+    var titre = k.titre, texte = k.texte, gras = k.gras, couleur = k.couleur, trait = k.trait;
+    k.entete();
 
     // ── Titre
     var y = 45;
-    doc.setDrawColor(INK2[0], INK2[1], INK2[2]); doc.setLineWidth(0.3); doc.line(M, y - 1.2, M + 8, y - 1.2);
-    texte(9.5); couleur(INK2); doc.text('Association GE-FAIS · Genève', M + 11, y);
+    k.kicker('Association GE-FAIS · Genève', y);
     y += 13;
     titre(30); couleur(INK); doc.text('Bulletin d’adhésion', M - 0.4, y);
     y += 9;
@@ -143,10 +164,7 @@
       texte(8.5); couleur(MUTED); doc.text(s[2], x, y + bh + 11.5);
     });
 
-    // ── Pied de page
-    trait(281);
-    texte(8); couleur(MUTED); doc.text('Association GE-FAIS · Genève · gefais.ch · contact@gefais.ch', M, 287);
-    titre(9.5); couleur(INK); doc.text('Ensemble, faisons qu’un.', W - M, 287, { align: 'right' });
+    k.pied();
     return doc;
   };
 })();
