@@ -2890,7 +2890,7 @@ function _showSaveStatus(state,text){
 const FIRESTORE_MAX_BYTES=1000000;
 // Taille maximale d'un fichier joint stocké dans la base (base64 = +33 %).
 const FICHIER_MAX_BYTES=700*1024; // chaque fichier a son propre document (limite de 1 Mo, encodage compris)
-const _SAVE_LABELS={gef_membres:'membres',gef_compta:'comptabilité',gef_documents:'documents',gef_cotisations:'cotisations',gef_events:'événements',gef_presences:'présences',gef_email_historique:'historique des e-mails',gef_don_data:'dons'};
+const _SAVE_LABELS={gef_membres:'membres',gef_compta:'comptabilité',gef_documents:'documents',gef_cotisations:'cotisations',gef_events:'événements',gef_presences:'présences',gef_email_historique:'historique des e-mails',gef_don_data:'dons',gef_finances:'finances (soldes, notes de frais, clôtures)'};
 
 function _jsonBytes(v){try{return new Blob([JSON.stringify(v)]).size;}catch(e){return 0;}}
 
@@ -2937,6 +2937,7 @@ let membres=DEFAULT_MEMBRES;
 let events=DEFAULT_EVENTS;
 let presences=DEFAULT_PRESENCES;
 let compta=DEFAULT_COMPTA;
+let finances=_finVide();
 let cotisations=buildDefaultCotisations(DEFAULT_MEMBRES);
 let eventTypes=DEFAULT_EVENT_TYPES;
 let emailHistorique=[];
@@ -2963,6 +2964,7 @@ function setupListeners(){
   db.collection('gef_data').doc('gef_presences').onSnapshot(s=>{if(s.exists&&fromOther('gef_presences')){presences=_neutre(s.data().value);rerender();}});
   db.collection('gef_data').doc('gef_compta').onSnapshot(s=>{if(s.exists&&fromOther('gef_compta')){compta=_neutre(s.data().value);rerender();}});
   db.collection('gef_data').doc('gef_cotisations').onSnapshot(s=>{if(s.exists&&fromOther('gef_cotisations')){cotisations=_neutre(s.data().value);rerender();}});
+  db.collection('gef_data').doc('gef_finances').onSnapshot(s=>{if(s.exists&&fromOther('gef_finances')){finances=_finNorm(_neutre(s.data().value));rerender();}});
   db.collection('gef_data').doc('gef_event_types').onSnapshot(s=>{if(s.exists&&fromOther('gef_event_types'))eventTypes=_neutre(s.data().value);});
   db.collection('gef_data').doc('gef_email_historique').onSnapshot(s=>{if(s.exists&&fromOther('gef_email_historique'))emailHistorique=_neutre(s.data().value);});
   db.collection('gef_data').doc('gef_documents').onSnapshot(s=>{if(s.exists&&fromOther('gef_documents')){documents_list=_neutre(s.data().value);rerender();}});
@@ -3024,6 +3026,7 @@ async function initApp(){
   events=lsGet('gef_events',DEFAULT_EVENTS);
   presences=lsGet('gef_presences',DEFAULT_PRESENCES);
   compta=lsGet('gef_compta',DEFAULT_COMPTA);
+  finances=_finNorm(lsGet('gef_finances',null));
   cotisations=lsGet('gef_cotisations',buildDefaultCotisations(DEFAULT_MEMBRES));
   eventTypes=lsGet('gef_event_types',DEFAULT_EVENT_TYPES);
   emailHistorique=lsGet('gef_email_historique',[]);
@@ -3046,7 +3049,7 @@ async function initApp(){
 // ── CHARGEMENT DES DONNÉES ───────────────────────────────────────
 let _cacheDisponible=false;
 let _cacheAffiche=false,_chargementEnCours=false,_tentative=0,_minuterieChargement=null;
-const _CLES=['gef_membres','gef_events','gef_presences','gef_compta','gef_cotisations','gef_event_types','gef_email_historique','gef_documents','gef_event_subpages','gef_don_data'];
+const _CLES=['gef_membres','gef_events','gef_presences','gef_compta','gef_cotisations','gef_event_types','gef_email_historique','gef_documents','gef_event_subpages','gef_don_data','gef_finances'];
 let _prechargement=null;
 // Chargées après l'affichage (lourdes, inutiles au tableau de bord)
 const _SECONDAIRES=['gef_email_historique','gef_documents'];
@@ -3077,7 +3080,7 @@ async function _chargerDonnees(){
   if(!_cacheAffiche)_etatChargement(_tentative>1?'Nouvel essai de connexion…':'Chargement des données…',false);
   try{
     const keys=_CLES;
-    const defaults=[DEFAULT_MEMBRES,DEFAULT_EVENTS,DEFAULT_PRESENCES,DEFAULT_COMPTA,buildDefaultCotisations(DEFAULT_MEMBRES),DEFAULT_EVENT_TYPES,[],[],DEFAULT_EVENT_SUBPAGES,null];
+    const defaults=[DEFAULT_MEMBRES,DEFAULT_EVENTS,DEFAULT_PRESENCES,DEFAULT_COMPTA,buildDefaultCotisations(DEFAULT_MEMBRES),DEFAULT_EVENT_TYPES,[],[],DEFAULT_EVENT_SUBPAGES,null,_finVide()];
     const demande=_prechargement||_lireEssentiels();
     _prechargement=null;
     const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),DELAI_CHARGEMENT));
@@ -3097,12 +3100,14 @@ async function _chargerDonnees(){
       else if(i===7)documents_list=val;
       else if(i===8)event_subpages=val||lsGet('gef_event_subpages',DEFAULT_EVENT_SUBPAGES);
       else if(i===9&&val){Object.assign(_donData,val);lsSet('gef_don_data',_donData);}
+      else if(i===10)finances=_finNorm(val);
     });
     membres&&lsSet('gef_membres',membres);
     events&&lsSet('gef_events',events);
     presences&&lsSet('gef_presences',presences);
     compta&&lsSet('gef_compta',compta);
     cotisations&&lsSet('gef_cotisations',cotisations);
+    lsSet('gef_finances',finances);
     // Création des seuls documents absents, jamais avec des listes vides : rien n'est écrasé
     docs.forEach((d,i)=>{const v=defaults[i];if(d&&!d.exists&&v&&!(Array.isArray(v)&&!v.length))db.collection('gef_data').doc(keys[i]).set({value:v}).catch(()=>{});});
     setupListeners();
@@ -3255,7 +3260,7 @@ function renderDashboard(){
 
   // Pied : document le plus lourd (Firebase limite chaque document à 1 Mo)
   try{
-    const noms={gef_membres:'Membres',gef_events:'Événements',gef_presences:'Présences',gef_compta:'Comptabilité',gef_cotisations:'Cotisations',gef_email_historique:'Historique des e-mails',gef_documents:'Documents'};
+    const noms={gef_membres:'Membres',gef_events:'Événements',gef_presences:'Présences',gef_compta:'Comptabilité',gef_finances:'Finances',gef_cotisations:'Cotisations',gef_email_historique:'Historique des e-mails',gef_documents:'Documents'};
     let max={k:null,b:0};
     Object.keys(noms).forEach(k=>{const b=new TextEncoder().encode(localStorage.getItem(k)||'').length;if(b>max.b)max={k,b};});
     const el=document.getElementById('db-storage');
@@ -4090,6 +4095,306 @@ function comptesAnnuels(){
     const payees=co.filter(c=>c.statut==='paye');
     gefaisComptesPDF({annee,ecritures:ecr,soldeDebut,cotis:{attendues:co.length,payees:payees.length,montantAttendu:co.reduce((t,c)=>t+(+c.montant||COTIS_MONTANT),0),montantPaye:payees.reduce((t,c)=>t+(+c.montant||0),0)}}).save(`comptes_gefais_${annee}.pdf`);
   },{inputType:'number',title:'Comptes annuels',confirmLabel:'Créer le PDF'});
+}
+
+// ── FINANCES : comptes banque et caisse, soldes de départ, exercices, clôtures, notes de frais ──
+const COMPTES_NOMS={banque:'Banque',caisse:'Caisse'};
+const CATS_COMPTA=['Cotisation','Don','Subvention','Matériel','Événement','Frais bancaires','Autre'];
+function _finVide(){return{ouvertures:{},clotures:{},notesFrais:[],rapprochements:[],journal:[]};}
+function _finNorm(v){
+  const f=_finVide();
+  if(v&&typeof v==='object'&&!Array.isArray(v))Object.keys(f).forEach(k=>{if(v[k]!=null&&Array.isArray(v[k])===Array.isArray(f[k])&&typeof v[k]==='object')f[k]=v[k];});
+  return f;
+}
+function _saveFin(){save('gef_finances',finances);}
+function _moi(){return _authUser&&_authUser.email?String(_authUser.email).trim().toLowerCase():'';}
+function _nomDe(email){
+  if(!email)return'—';
+  const m=(Array.isArray(membres)?membres:[]).find(x=>(x.email||'').trim().toLowerCase()===String(email).toLowerCase());
+  return m?`${m.prenom||''} ${m.nom||''}`.trim():email;
+}
+function _journal(action,detail){finances.journal.push({le:new Date().toISOString(),par:_moi(),action,detail});if(finances.journal.length>300)finances.journal=finances.journal.slice(-300);}
+function _compteDe(e){return e&&e.compte==='caisse'?'caisse':'banque';}
+// Effet d'une écriture sur le solde d'un compte
+function _effet(e,compte){
+  const m=+e.montant||0;
+  if(e.type==='virement')return(e.vers===compte?m:0)-(e.de===compte?m:0);
+  if(_compteDe(e)!==compte)return 0;
+  return e.type==='recette'?m:e.type==='depense'?-m:0;
+}
+// Solde d'un compte à la fin du jour indiqué (inclus). Le solde de départ vaut au matin de sa date.
+function _soldeAu(compte,jusquau){
+  const o=finances.ouvertures[compte],debut=(o&&o.date)||'';
+  let s=o?(+o.montant||0):0;
+  compta.forEach(e=>{if(e.date&&e.date>=debut&&e.date<=jusquau)s+=_effet(e,compte);});
+  return Math.round(s*100)/100;
+}
+function _comptesUtilises(){
+  return(finances.ouvertures.caisse||compta.some(e=>e.compte==='caisse'||e.type==='virement')||finances.notesFrais.some(n=>n.compte==='caisse'))?['banque','caisse']:['banque'];
+}
+function _soldeTotalAu(j){return Math.round(_comptesUtilises().reduce((t,c)=>t+_soldeAu(c,j),0)*100)/100;}
+function _avantOuverture(compte){const o=finances.ouvertures[compte];if(!o||!o.date)return[];return compta.filter(e=>e.date&&e.date<o.date&&_effet(e,compte)!==0);}
+function _anneeCloturee(a){return!!finances.clotures[String(a)];}
+function _dateVerrouillee(d){return!!d&&_anneeCloturee(String(d).slice(0,4));}
+function _msgVerrou(d){
+  const a=String(d).slice(0,4),c=finances.clotures[a];
+  return`L'exercice ${a} est clôturé${c?` depuis le ${_dateCourte(c.le)}`:''} : ses écritures ne peuvent plus être ajoutées, modifiées ni supprimées. Choisissez une date dans un exercice ouvert, ou rouvrez l'exercice ${a} depuis la comptabilité.`;
+}
+function _chfF(n){return(+n||0).toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function _signeChf(n){return(n<0?'−':'')+_chfF(Math.abs(n));}
+function _totauxAnnee(a){
+  const l=compta.filter(e=>String(e.date||'').startsWith(a+'-'));
+  const r=l.filter(e=>e.type==='recette').reduce((s,e)=>s+(+e.montant||0),0),d=l.filter(e=>e.type==='depense').reduce((s,e)=>s+(+e.montant||0),0);
+  return{recettes:r,depenses:d,resultat:r-d};
+}
+function _anneeCompta(){const v=(document.getElementById('compta-annee')||{}).value;return v||String(new Date().getFullYear());}
+function _anneesCompta(){
+  const s=new Set([String(new Date().getFullYear())]);
+  compta.forEach(e=>{if(e.date)s.add(String(e.date).slice(0,4));});
+  Object.keys(finances.clotures).forEach(a=>s.add(a));
+  return[...s].filter(a=>/^\d{4}$/.test(a)).sort().reverse();
+}
+function _finAnnee(a){const auj=_aujourdhui();return String(a)===auj.slice(0,4)?auj:`${a}-12-31`;}
+function _populateComptaAnnee(){
+  const sel=document.getElementById('compta-annee');if(!sel)return;
+  const v=sel.value||String(new Date().getFullYear()),an=_anneesCompta();
+  sel.innerHTML=an.map(a=>`<option value="${a}">${a}${_anneeCloturee(a)?' · clôturé':''}</option>`).join('');
+  sel.value=an.includes(v)?v:an[0];
+}
+function _dernierRappro(compte){return finances.rapprochements.filter(r=>r.compte===compte).slice().sort((a,b)=>(b.date+b.le).localeCompare(a.date+a.le))[0];}
+
+// ── Bloc trésorerie de la page Comptabilité
+function _renderTresorerie(){
+  const el=document.getElementById('compta-tresorerie');if(!el)return;
+  const a=_anneeCompta(),fin=_finAnnee(a),cl=finances.clotures[a],enCours=fin===_aujourdhui();
+  const lignes=_comptesUtilises().map(c=>{
+    const o=finances.ouvertures[c],debAnnee=`${+a-1}-12-31`;
+    const depart=o&&o.date&&o.date.slice(0,4)===a&&o.date>`${a}-01-01`;
+    const r=_dernierRappro(c);let rap='';
+    if(r){const ecart=Math.round((r.soldeBanque-_soldeAu(c,r.date))*100)/100;
+      rap=Math.abs(ecart)<0.005?`<span class="fin-ok">${ic('check',13)} Identique au relevé du ${_dateCourte(r.date)}</span>`:`<span class="fin-ko">${ic('alert',13)} Écart de ${_signeChf(ecart)} CHF avec la banque au ${_dateCourte(r.date)}</span>`;}
+    else if(c==='banque')rap=`<span class="fin-muted">Pas encore contrôlé avec la banque</span>`;
+    const av=_avantOuverture(c).length,avantDepart=o&&o.date&&fin<o.date;
+    if(avantDepart)return`<div class="fin-compte"><div class="fin-compte-nom">${COMPTES_NOMS[c]}</div><div class="fin-compte-note"><span class="fin-muted">Le solde de départ est saisi au ${_dateCourte(o.date)} : pas de solde calculé pour ${a}.</span></div></div>`;
+    return`<div class="fin-compte">
+      <div class="fin-compte-nom">${COMPTES_NOMS[c]}</div>
+      <div class="fin-compte-chiffres">
+        <div><span>${depart?'Départ le '+_dateCourte(o.date):'Au 1er janvier'}</span><b>${_signeChf(depart?+o.montant||0:_soldeAu(c,debAnnee))}</b></div>
+        <div><span>${enCours?'Aujourd’hui':'Au 31 décembre'}</span><b class="${_soldeAu(c,fin)<0?'amount-out':''}">${_signeChf(_soldeAu(c,fin))}</b></div>
+      </div>
+      <div class="fin-compte-note">${rap}${!o?`<span class="fin-ko">${ic('alert',13)} Aucun solde de départ : le solde part de 0 CHF</span>`:''}${av?`<span class="fin-muted">${av} écriture${av>1?'s':''} avant le solde de départ (non comptée${av>1?'s':''})</span>`:''}</div>
+    </div>`;}).join('');
+  const nfAttente=finances.notesFrais.filter(n=>n.statut==='soumise'||n.statut==='approuvee').length;
+  el.innerHTML=`<div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>Trésorerie ${a}</span>${cl?`<span class="fin-badge-cl">${ic('lock',12)} Clôturé le ${_dateCourte(cl.le)} par ${_e(_nomDe(cl.par))}</span>`:''}</div>
+    <div class="fin-comptes">${lignes}</div>
+    <div class="fin-actions">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="ouvrirOuvertures()">Soldes de départ</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="ouvrirRappro()">Contrôler avec la banque</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="ouvrirReleve()">Importer le relevé</button>
+      <button type="button" class="btn btn-sm ${cl?'btn-secondary':'btn-primary'}" onclick="cloturerExercice()">${cl?'Rouvrir l’exercice '+a:'Clôturer l’exercice '+a}</button>
+    </div>${nfAttente?`<p class="fin-muted" style="margin:10px 0 0;font-size:12px;">${nfAttente} note${nfAttente>1?'s':''} de frais en cours (voir plus bas)</p>`:''}`;
+}
+
+// ── Soldes de départ
+function ouvrirOuvertures(){
+  const o=finances.ouvertures;
+  document.getElementById('ouv-date').value=(o.banque&&o.banque.date)||(o.caisse&&o.caisse.date)||`${new Date().getFullYear()}-01-01`;
+  document.getElementById('ouv-banque').value=o.banque?o.banque.montant:'';
+  document.getElementById('ouv-caisse').value=o.caisse?o.caisse.montant:'';
+  document.getElementById('modal-ouvertures').classList.add('open');
+}
+function saveOuvertures(){
+  const date=document.getElementById('ouv-date').value,b=document.getElementById('ouv-banque').value.trim(),c=document.getElementById('ouv-caisse').value.trim();
+  if(!date){iosAlert('Indiquez la date du solde de départ.');return;}
+  if(b===''||isNaN(parseFloat(b))){iosAlert('Indiquez le solde du compte bancaire à cette date (0 si le compte était vide).');return;}
+  if(c!==''&&isNaN(parseFloat(c))){iosAlert('Le solde de la caisse doit être un montant.');return;}
+  const anciennes=[finances.ouvertures.banque,finances.ouvertures.caisse].filter(Boolean).map(x=>x.date);
+  const bloque=[date,...anciennes].find(d=>_dateVerrouillee(d));
+  if(bloque){iosAlert(_msgVerrou(bloque),'Exercice clôturé','🔒');return;}
+  finances.ouvertures.banque={date,montant:Math.round(parseFloat(b)*100)/100};
+  if(c!=='')finances.ouvertures.caisse={date,montant:Math.round(parseFloat(c)*100)/100};else delete finances.ouvertures.caisse;
+  _journal('soldes-depart',`Banque ${finances.ouvertures.banque.montant}${c!==''?' · caisse '+finances.ouvertures.caisse.montant:''} au ${date}`);
+  _saveFin();closeModal('modal-ouvertures');renderCompta();
+  const av=compta.filter(e=>e.date&&e.date<date).length;
+  if(av)iosAlert(`${av} écriture${av>1?'s sont datées':' est datée'} d'avant le ${_dateCourte(date)} : ${av>1?'elles ne comptent':'elle ne compte'} pas dans le solde, car le solde de départ ${av>1?'les inclut':'l’inclut'} déjà. ${av>1?'Elles restent':'Elle reste'} dans les recettes et dépenses de ${av>1?'leur':'son'} année.`,'Solde de départ enregistré','✅');
+  else showToast('Solde de départ enregistré','✅','success');
+}
+
+// ── Contrôle du solde avec la banque (rapprochement)
+function ouvrirRappro(){
+  const sel=document.getElementById('rappro-compte');
+  sel.innerHTML=_comptesUtilises().map(c=>`<option value="${c}">${COMPTES_NOMS[c]}</option>`).join('');
+  document.getElementById('rappro-date').value=_aujourdhui();
+  document.getElementById('rappro-solde').value='';
+  _majRappro();
+  document.getElementById('modal-rappro').classList.add('open');
+}
+function _majRappro(){
+  const c=document.getElementById('rappro-compte').value,d=document.getElementById('rappro-date').value,v=parseFloat(document.getElementById('rappro-solde').value);
+  const el=document.getElementById('rappro-res');if(!d){el.innerHTML='';return;}
+  const s=_soldeAu(c,d);
+  let h=`<p>Solde en comptabilité au ${_dateCourte(d)} : <b>${_signeChf(s)} CHF</b></p>`;
+  if(!isNaN(v)){const ecart=Math.round((v-s)*100)/100;
+    h+=Math.abs(ecart)<0.005?`<p class="fin-ok">${ic('check',14)} Identique : la comptabilité correspond ${c==='banque'?'au relevé':'à la caisse'}.</p>`
+      :`<p class="fin-ko">${ic('alert',14)} Écart de ${_signeChf(ecart)} CHF. ${ecart>0?'Il y a plus d’argent que dans la comptabilité : une recette manque, ou une dépense est en double.':'Il y a moins d’argent que dans la comptabilité : une dépense manque (frais bancaires ?), ou une recette est en double.'}${finances.ouvertures[c]?'':' Aucun solde de départ n’est saisi : commencez par là.'}</p>`;}
+  el.innerHTML=h;
+}
+function saveRappro(){
+  const c=document.getElementById('rappro-compte').value,d=document.getElementById('rappro-date').value,v=parseFloat(document.getElementById('rappro-solde').value);
+  if(!d||isNaN(v)){iosAlert(`Indiquez la date et le solde ${c==='banque'?'affiché par la banque':'compté dans la caisse'}.`);return;}
+  const s=_soldeAu(c,d),ecart=Math.round((v-s)*100)/100;
+  finances.rapprochements.push({compte:c,date:d,soldeBanque:v,soldeCompta:s,ecart,le:new Date().toISOString(),par:_moi(),source:'manuel'});
+  _saveFin();closeModal('modal-rappro');renderCompta();
+  showToast(Math.abs(ecart)<0.005?'Contrôle enregistré : identique':`Contrôle enregistré : écart de ${_signeChf(ecart)} CHF`,Math.abs(ecart)<0.005?'✅':'⚠️',Math.abs(ecart)<0.005?'success':'warn');
+}
+
+// ── Clôture de l'exercice
+function cloturerExercice(){
+  const a=_anneeCompta();
+  if(_anneeCloturee(a)){rouvrirExercice(a);return;}
+  if(`${a}-12-31`>=_aujourdhui()){iosAlert(`L'exercice ${a} se termine le 31 décembre ${a} : il pourra être clôturé à partir du 1er janvier ${+a+1}, une fois les comptes vérifiés.`,'Exercice en cours','⏳');return;}
+  const nf=finances.notesFrais.filter(n=>(n.statut==='soumise'||n.statut==='approuvee')&&String(n.date||'').startsWith(a+'-')).length;
+  const sansPiece=compta.filter(e=>e.type==='depense'&&String(e.date||'').startsWith(a+'-')&&!(e.attachments||[]).length&&!e.releve).length;
+  const r=_dernierRappro('banque'),fin=`${a}-12-31`;
+  const pts=[];
+  if(!finances.ouvertures.banque)pts.push('aucun solde de départ n’est saisi');
+  if(!r||r.date<fin)pts.push(`le solde bancaire au 31.12.${a} n'a pas été contrôlé avec la banque`);
+  else if(Math.abs(r.soldeBanque-_soldeAu('banque',r.date))>=0.005)pts.push('le dernier contrôle bancaire montre un écart');
+  if(nf)pts.push(`${nf} note${nf>1?'s':''} de frais de ${a} ${nf>1?'ne sont pas remboursées':'n’est pas remboursée'}`);
+  if(sansPiece)pts.push(`${sansPiece} dépense${sansPiece>1?'s':''} sans justificatif`);
+  const t=_totauxAnnee(a);
+  iosConfirm(`Résultat ${a} : ${_signeChf(t.resultat)} CHF · trésorerie au 31.12 : ${_signeChf(_soldeTotalAu(fin))} CHF.\n\nAprès la clôture, plus aucune écriture de ${a} ne pourra être ajoutée, modifiée ni supprimée. À faire une fois les comptes approuvés par les vérificateurs.${pts.length?'\n\nÀ vérifier avant : '+pts.join(' ; ')+'.':''}`,()=>{
+    const soldes={};_comptesUtilises().forEach(c=>soldes[c]=_soldeAu(c,fin));
+    finances.clotures[a]={le:new Date().toISOString(),par:_moi(),soldes,resultat:Math.round(t.resultat*100)/100};
+    _journal('cloture',a);_saveFin();renderCompta();showToast(`Exercice ${a} clôturé`,'🔒','success');
+  },{title:`Clôturer l'exercice ${a}`,confirmLabel:'Clôturer',icon:'🔒'});
+}
+function rouvrirExercice(a){
+  iosConfirm(`Rouvrir l'exercice ${a} ? Ses écritures pourront de nouveau être modifiées. Si les comptes ont déjà été approuvés, il faudra les faire vérifier à nouveau. La réouverture est notée dans le journal.`,()=>{
+    delete finances.clotures[a];_journal('reouverture',a);_saveFin();renderCompta();showToast(`Exercice ${a} rouvert`,'🔓','warn');
+  },{title:`Rouvrir ${a}`,confirmLabel:'Rouvrir',danger:true,icon:'🔓'});
+}
+
+// ── Notes de frais : saisie, approbation par une autre personne, remboursement
+const NF_STATUTS={soumise:['À approuver','fin-st-attente'],approuvee:['À rembourser','fin-st-ok'],remboursee:['Remboursée','fin-st-fait'],refusee:['Refusée','fin-st-refus']};
+let _nfEdit=null,_nfAttachments=[];
+function ouvrirNoteFrais(id){
+  const n=id?finances.notesFrais.find(x=>x.id===id):null;
+  if(n&&n.statut!=='soumise'&&n.statut!=='refusee')return;
+  _nfEdit=n?n.id:null;_nfAttachments=n?(n.attachments||[]).map(a=>({...a})):[];
+  document.getElementById('nf-titre').textContent=n?'Modifier la note de frais':'Nouvelle note de frais';
+  document.getElementById('nf-benef').value=n?n.beneficiaire:'';
+  document.getElementById('nf-date').value=n?n.date:_aujourdhui();
+  document.getElementById('nf-montant').value=n?n.montant:'';
+  document.getElementById('nf-desc').value=n?n.description:'';
+  document.getElementById('nf-cat').innerHTML=CATS_COMPTA.filter(c=>c!=='Cotisation'&&c!=='Don'&&c!=='Subvention').map(c=>`<option>${c}</option>`).join('');
+  document.getElementById('nf-cat').value=n?n.categorie:'Matériel';
+  document.getElementById('nf-compte').value=n?(n.compte||'banque'):'banque';
+  document.getElementById('nf-iban').value=n?(n.iban||''):'';
+  document.getElementById('nf-benefs').innerHTML=membres.map(m=>`<option value="${_e(`${m.prenom||''} ${m.nom||''}`.trim())}">`).join('');
+  _renderNfPJ();
+  document.getElementById('modal-note-frais').classList.add('open');
+}
+function _renderNfPJ(){
+  const el=document.getElementById('nf-pj');if(!el)return;
+  el.innerHTML=_nfAttachments.map((a,i)=>`<span class="nf-pj">${a.type&&a.type.startsWith('image/')&&(a.thumb||a.data)?`<img src="${a.thumb||a.data}" alt="" onclick="_pjOuvrir(_nfAttachments[${i}])">`:`<span onclick="_pjOuvrir(_nfAttachments[${i}])">${_e(a.name)}</span>`}<button type="button" aria-label="Retirer" onclick="_nfAttachments.splice(${i},1);_renderNfPJ()">✕</button></span>`).join('');
+}
+let _nfEnregistrement=false;
+async function saveNoteFrais(confirme){
+  const benef=document.getElementById('nf-benef').value.trim(),date=document.getElementById('nf-date').value,montant=parseFloat(document.getElementById('nf-montant').value),desc=document.getElementById('nf-desc').value.trim();
+  if(!benef||!date||!desc||isNaN(montant)||montant<=0){iosAlert('Indiquez qui a payé, la date, le montant et ce qui a été acheté.');return;}
+  if(!_nfAttachments.length&&!confirme){iosConfirm('Aucune photo du ticket n’est jointe. Sans justificatif, la dépense sera difficile à justifier aux vérificateurs des comptes. Enregistrer quand même ?',()=>saveNoteFrais(true),{confirmLabel:'Enregistrer sans ticket',title:'Justificatif manquant'});return;}
+  if(_nfEnregistrement)return;
+  const nouveaux=_nfAttachments.filter(a=>a.data&&!a.ref);
+  if(nouveaux.length&&db&&_donneesChargees){_nfEnregistrement=true;_showSaveStatus('saving','Envoi des tickets…');try{await Promise.all(nouveaux.map(a=>_pjRanger(a)));}finally{_nfEnregistrement=false;}}
+  const data={beneficiaire:benef,date,montant:Math.round(montant*100)/100,description:desc,categorie:document.getElementById('nf-cat').value,compte:document.getElementById('nf-compte').value,iban:document.getElementById('nf-iban').value.trim(),attachments:[..._nfAttachments]};
+  if(_nfEdit){
+    const n=finances.notesFrais.find(x=>x.id===_nfEdit);if(!n)return;
+    const avant=(n.attachments||[]).map(a=>a.ref).filter(Boolean),gardes=new Set(data.attachments.map(a=>a.ref).filter(Boolean));
+    Object.assign(n,data,{statut:'soumise',modifieLe:new Date().toISOString(),modifiePar:_moi()});
+    delete n.approuvePar;delete n.approuveLe;delete n.refusePar;delete n.refuseLe;delete n.refusMotif;
+    if(_donneesChargees)_pjSupprimer(avant.filter(r=>!gardes.has(r)));
+  }else{
+    finances.notesFrais.push({id:Math.max(0,...finances.notesFrais.map(x=>x.id))+1,...data,statut:'soumise',creePar:_moi(),creeLe:new Date().toISOString()});
+  }
+  _saveFin();closeModal('modal-note-frais');renderCompta();
+  showToast('Note de frais enregistrée · à faire approuver par une autre personne du comité','✅','success');
+}
+function _quatreYeux(n,verbe){
+  if(!_moi()){iosAlert('Connectez-vous avec votre compte personnel pour '+verbe+' une note de frais.');return false;}
+  if(n.creePar&&n.creePar===_moi()){iosAlert(`Vous avez saisi cette note de frais : une autre personne du comité doit ${verbe==='approuver'?'l’approuver':'la refuser'}. C'est le contrôle à quatre yeux, qui protège aussi la personne qui la saisit.`,'Contrôle à quatre yeux','👥');return false;}
+  return true;
+}
+function approuverNoteFrais(id){
+  const n=finances.notesFrais.find(x=>x.id===id);if(!n||n.statut!=='soumise'||!_quatreYeux(n,'approuver'))return;
+  iosConfirm(`Approuver la note de frais de ${n.beneficiaire} : ${_chfF(n.montant)} CHF pour « ${n.description} » (${_dateCourte(n.date)}) ?${(n.attachments||[]).length?'':'\n\nAttention : aucun ticket n’est joint.'}`,()=>{
+    n.statut='approuvee';n.approuvePar=_moi();n.approuveLe=new Date().toISOString();_saveFin();renderCompta();showToast('Note de frais approuvée','✅','success');
+  },{title:'Approuver',confirmLabel:'Approuver'});
+}
+function refuserNoteFrais(id){
+  const n=finances.notesFrais.find(x=>x.id===id);if(!n||n.statut!=='soumise'||!_quatreYeux(n,'refuser'))return;
+  iosPrompt(`Pourquoi refuser la note de frais de ${n.beneficiaire} (${_chfF(n.montant)} CHF) ?`,'',v=>{
+    if(!v.trim()){iosAlert('Indiquez la raison du refus, pour que la personne puisse corriger sa note.');return;}
+    n.statut='refusee';n.refusMotif=v.trim();n.refusePar=_moi();n.refuseLe=new Date().toISOString();_saveFin();renderCompta();showToast('Note de frais refusée','✕','warn');
+  },{title:'Refuser',confirmLabel:'Refuser'});
+}
+function rembourserNoteFrais(id){
+  const n=finances.notesFrais.find(x=>x.id===id);if(!n||n.statut!=='approuvee')return;
+  iosPrompt(`Date du remboursement à ${n.beneficiaire} (${_chfF(n.montant)} CHF, par ${n.compte==='caisse'?'la caisse':'virement bancaire'}${n.iban?' sur '+n.iban:''}) :`,_aujourdhui(),v=>{
+    if(!v)return;
+    if(_dateVerrouillee(v)){iosAlert(_msgVerrou(v),'Exercice clôturé','🔒');return;}
+    const cid=Math.max(0,...compta.map(x=>x.id))+1;
+    compta.push({id:cid,date:v,type:'depense',compte:n.compte||'banque',categorie:n.categorie||'Autre',description:`Note de frais – ${n.beneficiaire} : ${n.description}`,montant:n.montant,attachments:(n.attachments||[]).map(a=>({...a})),noteFrais:n.id});
+    n.statut='remboursee';n.rembourseLe=v;n.remboursePar=_moi();n.comptaId=cid;
+    save('gef_compta',compta);_saveFin();renderCompta();showToast('Remboursement inscrit dans la comptabilité','✅','success');
+  },{inputType:'date',title:'Remboursement',confirmLabel:'Enregistrer'});
+}
+function supprimerNoteFrais(id){
+  const n=finances.notesFrais.find(x=>x.id===id);if(!n)return;
+  if(n.statut==='remboursee'){iosAlert('Cette note de frais est déjà remboursée. Pour l’annuler, supprimez d’abord sa dépense dans la liste des écritures.');return;}
+  if(n.statut==='approuvee'&&n.creePar===_moi()){iosAlert('Cette note de frais est approuvée : seule une autre personne du comité peut la supprimer.');return;}
+  confirmDelete(`Supprimer la note de frais de ${n.beneficiaire} ?`,`${_chfF(n.montant)} CHF · ${n.description}. Les tickets joints seront supprimés.`,()=>{
+    finances.notesFrais=finances.notesFrais.filter(x=>x.id!==id);_saveFin();
+    if(_donneesChargees)_pjSupprimer((n.attachments||[]).map(a=>a.ref));renderCompta();
+  });
+}
+function _renderNotesFrais(){
+  const el=document.getElementById('compta-notes');if(!el)return;
+  const a=_anneeCompta(),moi=_moi();
+  const liste=finances.notesFrais.filter(n=>n.statut==='soumise'||n.statut==='approuvee'||String(n.rembourseLe||n.date||'').startsWith(a+'-'))
+    .sort((x,y)=>{const o={soumise:0,approuvee:1,refusee:2,remboursee:3};return(o[x.statut]-o[y.statut])||String(y.date).localeCompare(String(x.date));});
+  const ligne=n=>{
+    const st=NF_STATUTS[n.statut]||['',''],pj=(n.attachments||[]);
+    let info='',act='';
+    if(n.statut==='soumise'){
+      info=`Saisie par ${_e(_nomDe(n.creePar))} le ${_dateCourte(n.creeLe)}`;
+      act=n.creePar===moi?`<span class="fin-muted" style="font-size:12px;">Une autre personne du comité doit approuver</span><button type="button" class="btn btn-sm btn-secondary" onclick="ouvrirNoteFrais(${n.id})">Modifier</button>`
+        :`<button type="button" class="btn btn-sm btn-primary" onclick="approuverNoteFrais(${n.id})">Approuver</button><button type="button" class="btn btn-sm btn-secondary" onclick="refuserNoteFrais(${n.id})">Refuser</button>`;
+    }else if(n.statut==='approuvee'){
+      info=`Saisie par ${_e(_nomDe(n.creePar))} · approuvée par ${_e(_nomDe(n.approuvePar))} le ${_dateCourte(n.approuveLe)}`;
+      act=`<button type="button" class="btn btn-sm btn-primary" onclick="rembourserNoteFrais(${n.id})">Marquer remboursée</button>`;
+    }else if(n.statut==='remboursee'){
+      info=`Approuvée par ${_e(_nomDe(n.approuvePar))} · remboursée le ${_dateCourte(n.rembourseLe)}`;
+    }else{
+      info=`Refusée par ${_e(_nomDe(n.refusePar))} : ${_e(n.refusMotif||'')}`;
+      act=`<button type="button" class="btn btn-sm btn-secondary" onclick="ouvrirNoteFrais(${n.id})">Corriger</button>`;
+    }
+    if(n.statut!=='remboursee')act+=`<button type="button" class="btn-icon" aria-label="Supprimer" onclick="supprimerNoteFrais(${n.id})">${ic('trash',16)}</button>`;
+    return`<div class="nf-ligne">
+      <div class="nf-haut"><div class="nf-qui"><b>${_e(n.beneficiaire)}</b> <span class="nf-st ${st[1]}">${st[0]}</span></div><b class="nf-montant">${_chfF(n.montant)} CHF</b></div>
+      <div class="nf-desc">${_e(n.description)} · ${_dateCourte(n.date)} · ${_e(n.categorie||'')} · ${n.compte==='caisse'?'caisse':'virement'}${n.iban?' · '+_e(n.iban):''}</div>
+      <div class="nf-info">${info}${pj.length?` · ${pj.map((p,i)=>`<a href="#" onclick="event.preventDefault();_pjOuvrir(finances.notesFrais.find(x=>x.id===${n.id}).attachments[${i}])">${ic('clip',12)} ${p.type&&p.type.startsWith('image/')?'ticket':_e(p.name)}</a>`).join(' ')}`:' · <span class="fin-ko">sans ticket</span>'}</div>
+      ${act?`<div class="nf-actions">${act}</div>`:''}
+    </div>`;};
+  el.innerHTML=`<div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span>Notes de frais</span><button type="button" class="btn btn-primary btn-sm" onclick="ouvrirNoteFrais()">+ Note de frais</button></div>
+    ${liste.length?liste.map(ligne).join(''):`<p class="fin-muted" style="font-size:13px;margin:4px 0 0;">Aucune note de frais. Quand un·e bénévole avance de l'argent pour l'association, saisissez sa note avec la photo du ticket : une autre personne du comité l'approuve, puis le remboursement s'inscrit tout seul dans la comptabilité.</p>`}`;
+}
+// Fichiers utilisés ailleurs (note de frais, autre écriture) : jamais supprimés avec une écriture
+function _refsProtegees(saufComptaId){
+  const s=new Set();
+  finances.notesFrais.forEach(n=>(n.attachments||[]).forEach(a=>a.ref&&s.add(a.ref)));
+  compta.forEach(e=>{if(e.id!==saufComptaId)(e.attachments||[]).forEach(a=>a.ref&&s.add(a.ref));});
+  return s;
 }
 
 // ── COMPTA ───────────────────────────────────────────────────────
