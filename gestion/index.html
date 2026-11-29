@@ -3811,7 +3811,7 @@ function renderCotisations(){
     pc.innerHTML=toutes.length?`<div class="cotis-barre" role="img" aria-label="${seg.map(x=>x[2]+' '+x[0].toLowerCase()).join(', ')}">${seg.filter(x=>x[2]).map(x=>`<span style="width:${x[2]/tot*100}%;background:${x[1]}"></span>`).join('')}</div><div class="cotis-legende">${seg.map(x=>`<span><i style="background:${x[1]}"></i>${x[0]} · ${x[2]}</span>`).join('')}</div>`:'<p style="color:var(--text3);font-size:14px;margin:0;">Aucune cotisation pour cette année. Utilisez « Générer année ».</p>';}
   const ligne=c=>{const m=membres.find(x=>x.id===c.membreId);const e=_etatCotis(c);const p=_periodeCotis(m,c.annee);return{m,e,p};};
   document.getElementById('cotis-tbody').innerHTML=list.map(c=>{const{m,e,p}=ligne(c);
-    return`<tr><td class="td-name">${_e(m.prenom)} ${_e(m.nom)}<div style="font-size:12px;color:var(--text3);">${badgeType(m.type)}</div></td><td style="color:var(--text2)">${p.court}</td><td style="font-weight:500">${c.montant>0?(+c.montant).toFixed(2):'—'}</td><td>${_badgeEtat(c,e)}</td><td style="color:var(--text3);font-size:13px;">${c.facture?_e(c.facture.numero)+(c.facture.envoyee?'':' · non envoyée'):'—'}</td><td><div class="cotis-actions">${_actionsCotis(c,e)}</div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px;">Aucune cotisation</td></tr>';
+    return`<tr><td class="td-name">${_e(m.prenom)} ${_e(m.nom)}<div style="font-size:12px;color:var(--text3);">${badgeType(m.type)}</div></td><td style="color:var(--text2)">${p.court}</td><td style="font-weight:500">${c.montant>0?(+c.montant).toFixed(2):'—'}</td><td>${_badgeEtat(c,e)}</td><td style="font-size:13px;">${c.facture?`<b style="font-weight:600;color:var(--text)">${_e(c.facture.numero)}</b><div style="font-size:12px;color:var(--text3);margin-top:2px;line-height:1.4;">${_noteEnvoi(c)}</div>`:'<span style="color:var(--text3)">—</span>'}</td><td><div class="cotis-actions">${_actionsCotis(c,e)}</div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:24px;">Aucune cotisation</td></tr>';
   document.getElementById('cotis-cards').innerHTML=list.map(c=>{const{m,e,p}=ligne(c);
     const col=e==='paye'?'var(--green)':e==='retard'?'var(--red)':e==='facturee'?'var(--gold)':'var(--text3)';
     return`<div class="cotis-card-v2" style="position:relative;">
@@ -3819,7 +3819,8 @@ function renderCotisations(){
       <div class="cotis-card-v2-top">
         <div class="cotis-card-v2-info">
           <div class="cotis-card-v2-name">${_e(m.prenom)} ${_e(m.nom)}</div>
-          <div class="cotis-card-v2-type">${p.court}${c.facture?' · '+_e(c.facture.numero):''}</div>
+          <div class="cotis-card-v2-type">${p.court}${c.facture?' · <span style="white-space:nowrap">'+_e(c.facture.numero)+'</span>':''}</div>
+          ${c.facture?`<div style="font-size:12px;color:var(--text3);margin-top:3px;line-height:1.4;">${_noteEnvoi(c)}</div>`:''}
         </div>
         <div class="cotis-card-v2-right">
           <div class="cotis-card-v2-amount">${c.montant>0?(+c.montant).toFixed(2)+' CHF':'—'}</div>
@@ -3880,6 +3881,15 @@ function _actionsCotis(c,e){
   if(e==='paye')return b('envoyerQuittance','Quittance')+b('editCotisation','Modifier');
   if(e==='exonere')return b('editCotisation','Modifier');
   return(e==='afacturer'?b('envoyerFacture','Envoyer la facture','btn-primary'):e==='retard'?b('relancerFacture','Relancer','btn-primary'):b('envoyerFacture','Renvoyer'))+b('marquerPayee','Payée')+b('editCotisation','Modifier');
+}
+// Note d'envoi : quand la facture, les relances et la quittance sont parties
+function _dateCourte(iso){return iso?new Date(iso).toLocaleDateString('fr-CH',{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
+function _noteEnvoi(c){
+  const f=c.facture;if(!f)return'';const r=f.rappels||[],t=[];
+  t.push(f.envoyee?`Envoyée le ${_dateCourte(f.envoyee)}`:'Pas encore envoyée');
+  if(r.length)t.push(r.length===1?`relancée le ${_dateCourte(r[0])}`:`${r.length} relances, la dernière le ${_dateCourte(r[r.length-1])}`);
+  if(c.quittanceEnvoyee)t.push(`quittance envoyée le ${_dateCourte(c.quittanceEnvoyee)}`);
+  return t.join(' · ');
 }
 function _cotis(membreId,annee){return cotisations.find(c=>c.membreId===membreId&&c.annee===annee);}
 function _membreDe(c){return membres.find(m=>m.id===c.membreId);}
@@ -4021,7 +4031,7 @@ function _majCotisDocs(){
   const el=document.getElementById('cotis-docs');if(!el||!editingCotisation)return;
   const c=_cotis(editingCotisation.membreId,editingCotisation.annee);if(!c){el.innerHTML='';return;}
   const a=`${c.membreId},${c.annee}`;
-  el.innerHTML=`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerFacture(${a})">${c.facture?'Facture '+_e(c.facture.numero)+' (PDF)':'Créer la facture (PDF)'}</button>`+(c.statut==='paye'?`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerQuittance(${a})">Quittance (PDF)</button>`:'');
+  el.innerHTML=(c.facture?`<p style="width:100%;margin:0 0 4px;font-size:13px;color:var(--text2);">Facture ${_e(c.facture.numero)} · ${_noteEnvoi(c)}</p>`:'')+`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerFacture(${a})">${c.facture?'Facture '+_e(c.facture.numero)+' (PDF)':'Créer la facture (PDF)'}</button>`+(c.statut==='paye'?`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerQuittance(${a})">Quittance (PDF)</button>`:'');
 }
 
 // ── Relevé bancaire : les paiements portant la référence d'une facture sont reconnus ──
@@ -4793,8 +4803,8 @@ function exportPresencesCSV(){
   downloadCSV(csv,'presences_gefais.csv');
 }
 function exportCotisCSV(){
-  const lignes=cotisations.map(c=>{const m=membres.find(x=>x.id===c.membreId);if(!m)return null;return[m.prenom+' '+m.nom,m.type||'',c.montant,c.statut==='paye'?'Payé':c.statut==='exonere'?'Exonéré':'En attente',c.datePaiement||'',c.annee];}).filter(Boolean);
-  const csv=_csv([['Membre','Type','Montant CHF','Statut','Date paiement','Année'],...lignes]);
+  const lignes=cotisations.map(c=>{const m=membres.find(x=>x.id===c.membreId);if(!m)return null;const f=c.facture||{},r=f.rappels||[];return[m.prenom+' '+m.nom,m.type||'',c.montant,c.statut==='paye'?'Payé':c.statut==='exonere'?'Exonéré':'En attente',c.datePaiement||'',c.annee,f.numero||'',f.ref||'',f.envoyee?_dateCourte(f.envoyee):'',r.map(_dateCourte).join(' / '),c.quittanceEnvoyee?_dateCourte(c.quittanceEnvoyee):''];}).filter(Boolean);
+  const csv=_csv([['Membre','Type','Montant CHF','Statut','Date paiement','Année','Facture','Référence','Facture envoyée le','Relances','Quittance envoyée le'],...lignes]);
   downloadCSV(csv,'cotisations_gefais.csv');
 }
 // exportComptaCSV defined later
