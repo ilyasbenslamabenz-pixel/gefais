@@ -171,7 +171,7 @@
   .steps b{font-family:'Archivo',sans-serif;color:var(--muted);min-width:22px;}
   .done-actions{display:flex;gap:12px;flex-wrap:wrap;}
 
-  .foot{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--muted);}
+  .foot{border-top:1px solid var(--line);padding-top:24px;padding-bottom:40px;font-size:13px;color:var(--muted);}
   .foot a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
 
   @media (max-width:960px){
@@ -180,7 +180,7 @@
     .intro h1{font-size:34px;letter-spacing:-1px;}
   }
   @media (max-width:640px){
-    .wrap{padding:0 18px;}
+    .wrap{padding-left:18px;padding-right:18px;}
     .card{padding:28px 20px;}
     .grid{grid-template-columns:1fr;}
     .grid > .field{grid-column:1/-1;}
@@ -268,7 +268,7 @@
   <aside class="intro">
     <p class="kicker">Adhésion</p>
     <h1>Devenir membre de GE-FAIS</h1>
-    <p>Remplissez ce formulaire et signez-le en ligne. Le comité examine chaque demande, puis vous recontacte pour confirmer votre adhésion et le paiement de la cotisation.</p>
+    <p>Remplissez ce formulaire et signez-le en ligne. Le comité examine chaque demande. Une fois votre adhésion validée, vous recevez une confirmation par e-mail, puis votre facture de cotisation.</p>
     <ul class="facts">
       <li><span>Cotisation</span><span>50 CHF par an</span></li>
       <li><span>Durée</span><span>Environ 3 minutes</span></li>
@@ -355,7 +355,7 @@
                 <option value="+225">CI +225</option>
                 <option value="+243">CD +243</option>
               </select>
-              <input type="tel" id="f-tel" autocomplete="tel-national" inputmode="tel" placeholder="79 000 00 00" aria-describedby="e-tel" required>
+              <input type="tel" id="f-tel" autocomplete="tel" inputmode="tel" placeholder="79 000 00 00" aria-describedby="e-tel" required>
             </div>
             <div class="err" id="e-tel">Indiquez un numéro de téléphone valide.</div>
           </div>
@@ -453,7 +453,7 @@
       <ol class="steps">
         <li><b>1</b><span>Le comité examine votre demande.</span></li>
         <li><b>2</b><span>Le président et la vice-présidente la signent à leur tour.</span></li>
-        <li><b>3</b><span>Vous êtes recontacté·e pour confirmer votre adhésion et le paiement de la cotisation.</span></li>
+        <li><b>3</b><span>Vous recevez la confirmation par e-mail, puis votre facture de 50&nbsp;CHF avec un QR code à scanner dans l'app de votre banque.</span></li>
       </ol>
       <p class="done-contact">Une question en attendant ? Écrivez-nous à <a href="mailto:contact@gefais.ch">contact@gefais.ch</a>.</p>
       <div class="done-actions">
@@ -464,7 +464,7 @@
   </div>
 </main>
 
-<footer class="wrap foot">© 2026 Association GE-FAIS · Genève · « Ensemble, faisons qu'un » · <a href="charte.html">Charte éthique</a> · <a href="confidentialite.html">Confidentialité</a></footer>
+<footer class="wrap foot">© 2026 Association GE-FAIS · Genève · <span style="white-space:nowrap">« Ensemble, faisons qu'un »</span> · <a href="charte.html">Charte éthique</a> · <a href="confidentialite.html">Confidentialité</a></footer>
 
 <script>
 // ── Firebase (même projet que l'espace comité) ──────────────────────

@@ -228,6 +228,8 @@
   .rows li:hover .cal{transform:rotate(-3deg);border-color:var(--ink);}
   .cal b{font-family:var(--head);font-size:26px;font-weight:700;letter-spacing:-.02em;color:#a4a49e;}
   .cal small{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  .cal.ok b{color:var(--ink);}
+  .cal.ok small{font-weight:600;color:var(--ink-2);}
   .rows h3{font-size:clamp(20px,2vw,26px);letter-spacing:-.02em;font-weight:700;margin-bottom:4px;}
   .rows .meta{font-size:15px;color:var(--muted);}
   .past h3{font-size:15px;font-family:var(--body);font-weight:700;margin-bottom:18px;}
@@ -1172,5 +1174,6 @@ document.querySelectorAll('.copier').forEach(b=>b.addEventListener('click',async
 }));
 </script>
 <script src="animations.js" defer></script>
+<script src="agenda.js" defer></script>
 </body>
 </html>

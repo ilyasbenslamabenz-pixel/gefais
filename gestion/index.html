@@ -2361,7 +2361,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;}
       <div class="form-group"><label style="display:flex;align-items:center;justify-content:space-between;">Type *<span onclick="openTypesModal()" style="font-size:11px;font-weight:600;color:var(--red);cursor:pointer;text-transform:none;letter-spacing:0;">Gérer</span></label>
         <select id="e-type"></select>
       </div>
+      <div class="form-group"><label>Heure <span style="font-weight:400;color:var(--text3);">(facultatif)</span></label><input id="e-heure" type="time"></div>
       <div class="form-group full"><label>Nom / Description</label><input id="e-nom" type="text"></div>
+      <label class="form-group full" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;"><input id="e-public" type="checkbox" style="width:20px;height:20px;margin-top:1px;flex:none;"><span><b style="font-weight:600;">Afficher sur le site public</b><br><span style="font-size:12px;color:var(--text3);">Seuls la date, l'heure et le type apparaissent dans « Prochains rendez-vous ». Le nom et les commentaires restent internes.</span></span></label>
       <div class="form-group full"><label>Commentaires</label><textarea id="e-comment" placeholder="Notes…"></textarea></div>
     </div>
     <div class="modal-footer">
@@ -2926,6 +2928,7 @@ function save(key,value){
   try{
     db.collection('gef_data').doc(key).set({value:value,majPar:_authUser?_authUser.email:null,majLe:new Date().toISOString()}).then(()=>{
       _showSaveStatus('saved','Sauvegardé');
+      if(key==='gef_events')_publierAgenda();
       const p=document.querySelector('.page.active')?.id?.replace('page-','');
       const map={dashboard:renderDashboard,membres:renderMembres,presences:renderPresences,evenements:renderEvents,cotisations:renderCotisations,compta:renderCompta,statistiques:renderStatistiques,messagerie:renderMessagerie,documents:renderDocuments,rapport:renderRapport,dons:renderDons,demandes:renderDemandes};
       map[p]?.();
@@ -3122,6 +3125,7 @@ async function _chargerDonnees(){
     if(si){si.textContent='À jour';si.style.color='var(--green)';si.style.display='inline';clearTimeout(si._t);si._t=setTimeout(()=>si.style.display='none',2500);}
     _migrerFichiersAdhesion();
     _chargerSecondaires();
+    setTimeout(_publierAgenda,1500);
   }catch(e){
     console.warn('Chargement des données impossible :',e);
     const refus=/permission/i.test(String((e&&(e.code||e.message))||''));
@@ -3552,7 +3556,8 @@ function _buildEventListHTML(filtered){
             <div class="event-row-title">${_e(e.nom||e.type)}</div>
             <div class="event-row-sub">
               <span class="event-chip ${chipCls}" style="font-size:10px;padding:2px 7px;">${_e(e.type)}</span>
-              <span>${fmtDate(e.date)}</span>
+              <span>${fmtDate(e.date)}${e.heure?' · '+_e(e.heure.replace(':','h')):''}</span>
+              ${!isPast&&e.public!==false?'<span style="color:var(--text3);">· sur le site</span>':''}
               ${isPast?'<span style="color:var(--text3);">· Passé</span>':`<span style="color:var(--green);font-weight:700;">· ${Math.round((new Date(e.date+'T12:00:00')-new Date(today+'T12:00:00'))/86400000)===0?'Auj.':Math.round((new Date(e.date+'T12:00:00')-new Date(today+'T12:00:00'))/86400000)===1?'Demain':'Dans '+Math.round((new Date(e.date+'T12:00:00')-new Date(today+'T12:00:00'))/86400000)+'j'}</span>`}
             </div>
           </div>
@@ -3747,11 +3752,33 @@ function toggleAllPresencesInline(eid,val){
 
 function toggleAllPresences(val){toggleAllPresencesInline(currentEventId,val);}
 function populateEventTypes(selected){const sel=document.getElementById('e-type');sel.innerHTML=eventTypes.map(t=>`<option value="${t}"${t===selected?'selected':''}>${t}</option>`).join('');}
-function openEventModal(){editingEvent=null;document.getElementById('modal-event-title').textContent='Ajouter un événement';document.getElementById('e-date').value='';populateEventTypes('Réunion');document.getElementById('e-nom').value='';document.getElementById('e-comment').value='';document.getElementById('modal-event').classList.add('open');}
-function editEvent(id){editingEvent=id;const e=events.find(x=>x.id===id);document.getElementById('modal-event-title').textContent="Modifier l'événement";document.getElementById('e-date').value=e.date;populateEventTypes(e.type);document.getElementById('e-nom').value=e.nom||'';document.getElementById('e-comment').value=e.commentaires||'';document.getElementById('modal-event').classList.add('open');}
-function saveEvent(){const date=document.getElementById('e-date').value;if(!date){iosAlert('Date requise.');return;}const data={date,type:document.getElementById('e-type').value,nom:document.getElementById('e-nom').value,commentaires:document.getElementById('e-comment').value};if(editingEvent){const i=events.findIndex(e=>e.id===editingEvent);events[i]={...events[i],...data};}else events.push({id:Math.max(0,...events.map(e=>e.id))+1,...data});save('gef_events',events);closeModal('modal-event');renderEvents();}
+function openEventModal(){editingEvent=null;document.getElementById('modal-event-title').textContent='Ajouter un événement';document.getElementById('e-date').value='';populateEventTypes('Réunion');document.getElementById('e-nom').value='';document.getElementById('e-comment').value='';document.getElementById('e-heure').value='';document.getElementById('e-public').checked=true;document.getElementById('modal-event').classList.add('open');}
+function editEvent(id){editingEvent=id;const e=events.find(x=>x.id===id);document.getElementById('modal-event-title').textContent="Modifier l'événement";document.getElementById('e-date').value=e.date;populateEventTypes(e.type);document.getElementById('e-nom').value=e.nom||'';document.getElementById('e-comment').value=e.commentaires||'';document.getElementById('e-heure').value=e.heure||'';document.getElementById('e-public').checked=e.public!==false;document.getElementById('modal-event').classList.add('open');}
+function saveEvent(){const date=document.getElementById('e-date').value;if(!date){iosAlert('Date requise.');return;}const data={date,type:document.getElementById('e-type').value,nom:document.getElementById('e-nom').value,commentaires:document.getElementById('e-comment').value,heure:document.getElementById('e-heure').value||'',public:document.getElementById('e-public').checked};if(editingEvent){const i=events.findIndex(e=>e.id===editingEvent);events[i]={...events[i],...data};}else events.push({id:Math.max(0,...events.map(e=>e.id))+1,...data});save('gef_events',events);closeModal('modal-event');renderEvents();}
 function deleteEvent(id){const e=events.find(x=>x.id===id);if(!e)return;confirmDelete(`Supprimer ${e.nom||e.type} ?`,'Cet événement et ses présences seront supprimés définitivement.',()=>{events=events.filter(x=>x.id!==id);save('gef_events',events);renderEvents();});}
 
+
+// ── AGENDA PUBLIC : prochains rendez-vous affichés sur le site (date, heure, type uniquement) ──
+let _agendaPublie=null;
+function _agendaPublic(){
+  const auj=_aujourdhui();
+  return events.filter(e=>e&&e.public!==false&&/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')&&e.date>=auj)
+    .sort((a,b)=>(a.date+(a.heure||'')).localeCompare(b.date+(b.heure||''))).slice(0,12)
+    .map(e=>{const o={date:e.date,type:String(e.type||'Rendez-vous').slice(0,40)};if(/^\d{2}:\d{2}$/.test(e.heure||''))o.heure=e.heure;return o;});
+}
+async function _publierAgenda(){
+  if(!db||!_donneesChargees)return;
+  const evenements=_agendaPublic(),sig=JSON.stringify(evenements);
+  try{
+    if(_agendaPublie===null){const d=await db.collection('public').doc('agenda').get();_agendaPublie=d.exists?JSON.stringify((d.data()||{}).evenements||[]):'';}
+    if(sig===_agendaPublie)return;
+    await db.collection('public').doc('agenda').set({evenements,maj:new Date().toISOString()});
+    _agendaPublie=sig;
+  }catch(e){
+    console.warn('Agenda public non publié :',e);
+    showToast('Les rendez-vous n’ont pas pu être publiés sur le site','⚠️','warn');
+  }
+}
 // ── TYPES ÉVÉNEMENTS ─────────────────────────────────────────────
 const TYPES_FIXES=['Réunion','Maraude','Autre'];
 function openTypesModal(){renderTypesList();document.getElementById('modal-types').classList.add('open');}
