@@ -36,6 +36,7 @@
 <script src="../pdf-adhesion.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <script src="pdf-comptes.js" defer></script>
+<script src="releve.js" defer></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -1500,6 +1501,103 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;}
 .releve-ligne{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}.releve-ligne input{margin-top:3px;width:18px;height:18px}
 .cotis-barre{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--bg3)}.cotis-barre span{display:block;height:100%}.cotis-legende{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px;color:var(--text2)}.cotis-legende i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 </style>
+<style id="compta-complet">
+/* ── Comptabilité complète ── */
+.compta-entete-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.compta-exercice{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);font-weight:600}
+.compta-exercice select{width:auto;min-width:120px}
+.compta-saisie{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.compta-onglets{display:flex;gap:2px;border-bottom:1px solid var(--border);margin:0 0 16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.compta-onglets::-webkit-scrollbar{display:none}
+.compta-onglets button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 12px 11px;font:600 14px/1 'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text3);cursor:pointer;white-space:nowrap;min-height:44px}
+.compta-onglets button.on{color:var(--text);border-bottom-color:var(--red)}
+.compta-onglets button:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.stat-sub{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.35}
+.badge-virement{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.amount-neutre{color:var(--text2)}
+.fin-ok{color:var(--green);display:inline-flex;align-items:center;gap:5px}
+.fin-ko{color:var(--red);display:inline-flex;align-items:center;gap:5px}
+.fin-muted{color:var(--text3)}
+.fin-aide{font-size:13.5px;line-height:1.55;color:var(--text2);margin:-4px 0 16px}
+.fin-badge-cl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--text2);background:var(--bg3);border:1px solid var(--border);padding:3px 8px;border-radius:3px}
+.fin-comptes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.fin-compte{border:1px solid var(--border);border-radius:4px;padding:14px 16px;background:var(--bg2,transparent)}
+.fin-compte-nom{font:700 15px var(--head);margin-bottom:10px}
+.fin-compte-chiffres{display:flex;justify-content:space-between;gap:12px}
+.fin-compte-chiffres div{display:flex;flex-direction:column;gap:3px}
+.fin-compte-chiffres span{font-size:12px;color:var(--text3)}
+.fin-compte-chiffres b{font:800 19px var(--head);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fin-compte-note{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:12.5px}
+.fin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fin-verrou{color:var(--text3);display:inline-flex;padding:6px}
+.nf-ligne{border-top:1px solid var(--border);padding:12px 0}
+.nf-ligne:first-of-type{border-top:0}
+.nf-haut{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.nf-qui{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nf-montant{font:800 16px var(--head);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nf-st{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:3px}
+.fin-st-attente{background:var(--gold-light,#f6ecc8);color:#7a5b00}
+.fin-st-ok{background:var(--green-light);color:var(--green)}
+.fin-st-fait{background:var(--bg3);color:var(--text2)}
+.fin-st-refus{background:var(--red-light);color:var(--red)}
+.nf-desc{font-size:13.5px;color:var(--text2);margin-top:4px}
+.nf-info{font-size:12px;color:var(--text3);margin-top:4px;line-height:1.5}
+.nf-info a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.nf-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.nf-tickets{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.nf-tickets-t{font-size:12px;font-weight:700;color:var(--text3);margin-bottom:10px}
+.nf-pj-liste{display:flex;gap:8px;flex-wrap:wrap}
+.nf-pj{position:relative;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:4px;padding:4px;font-size:12px}
+.nf-pj img{width:56px;height:56px;object-fit:cover;border-radius:3px;cursor:pointer}
+.nf-pj button{background:var(--red);color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer}
+.compta-filtres{flex-wrap:wrap;gap:8px}
+.compta-filtres input[type=search]{flex:1 1 220px;min-width:0}
+.compta-filtres select{width:auto;max-width:100%}
+.cj-info{font-size:13px;color:var(--text2);margin:0 0 10px}
+.lien-bouton{background:none;border:0;padding:0;color:var(--red);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.cj-num{font-variant-numeric:tabular-nums;color:var(--text3);font-size:12.5px;white-space:nowrap}
+.cj-mt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.cj-mt{font-weight:600}
+.cj-meta{font-size:12px;color:var(--text3);font-weight:400;margin-top:2px}
+.cj-meta b{color:var(--text2);font-weight:700}
+.gl-bloc{margin-bottom:18px}
+.gl-titre{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font:700 16px var(--head);margin-bottom:8px}
+.gl-titre span{font:500 12.5px 'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text3);margin-left:auto}
+.gl-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.gl-table th{font-size:12px;color:var(--text3);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--text)}
+.gl-table th.cj-mt,.cj-table th.cj-mt{text-align:right}
+.gl-table td{padding:8px 10px;border-bottom:1px solid var(--border)}
+.gl-table tfoot td{border-bottom:0;border-top:1.5px solid var(--text);font-weight:700}
+.gl-table .gl-sous td{font-size:12px;font-weight:700;color:var(--text3);padding-top:14px;border-bottom:1px solid var(--border)}
+.gl-table .gl-total td{font-weight:700;background:var(--bg3)}
+.etats-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.bud-in{width:110px!important;text-align:right;padding:6px 8px!important;font-variant-numeric:tabular-nums}
+.c-trace{font-size:12px;color:var(--text3);margin:14px 0 0}
+.rappro-res{font-size:14px;line-height:1.55;margin-top:6px}
+.rappro-res p{margin:6px 0}
+.rl-info{font-size:13px;color:var(--text2);margin:0 0 6px}
+.rl-titre{font:700 14px var(--head);margin:18px 0 4px}
+.rl-sous{color:var(--text3);font-size:12px}
+.rl-nouveau{align-items:flex-start}
+.rl-corps{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rl-haut{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.rl-desc,.rl-cat{width:100%;font-size:13.5px!important;padding:7px 9px!important}
+.rl-connus{margin-top:14px;font-size:13px}
+.rl-connus summary{cursor:pointer;font-weight:600;color:var(--text2);padding:6px 0}
+.rl-controle{margin-top:16px;padding:12px 14px;border-radius:4px;font-size:13.5px;line-height:1.55;display:flex;flex-direction:column;gap:3px}
+.rl-controle.ok{background:var(--green-light);color:var(--text)}
+.rl-controle.ko{background:var(--red-light);color:var(--text)}
+@media(max-width:768px){
+  .compta-entete-actions{width:100%}
+  .compta-saisie .btn{flex:1 1 auto}
+  .gl-table{font-size:12.5px}
+  .gl-table th,.gl-table td{padding:7px 6px}
+  .gl-titre span{margin-left:0;width:100%}
+  .etats-grille{grid-template-columns:1fr}
+  .bud-in{width:84px!important}
+  .compta-filtres select,.compta-filtres .btn{flex:1 1 45%}
+}
+</style>
 <style id="harmonie-site">
 /* ── Harmonisation avec le site public : barre du haut, menu, barre du bas ── */
 body.menu-ouvert{overflow:hidden}
@@ -1962,31 +2060,58 @@ body.menu-ouvert{overflow:hidden}
     <!-- COMPTA -->
     <div id="page-compta" class="page">
       <div class="page-header">
-        <div class="page-header-left"><h2>Comptabilité</h2><p>Recettes et dépenses</p></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div class="page-header-left"><h2>Comptabilité</h2><p id="compta-sous-titre">Recettes, dépenses et trésorerie</p></div>
+        <div class="compta-entete-actions">
+          <label class="compta-exercice"><span>Exercice</span><select aria-label="Exercice comptable" id="compta-annee" onchange="renderCompta()"></select></label>
           <button type="button" class="btn btn-primary btn-sm" onclick="comptesAnnuels()">Comptes annuels (PDF)</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="exportComptaCSV()">Export CSV</button>
         </div>
       </div>
       <div class="compta-summary" id="compta-summary"></div>
-      <div class="card" style="margin-bottom:16px;">
-        <div class="card-title">Évolution recettes vs dépenses</div>
-        <div id="compta-chart" class="gef-chart"></div>
-      </div>
-      <div class="toolbar">
+      <div class="compta-saisie">
         <button type="button" class="btn btn-primary btn-sm" onclick="openComptaModal('recette')">+ Recette</button>
         <button type="button" class="btn btn-gold btn-sm" onclick="openComptaModal('depense')">+ Dépense</button>
-        <select aria-label="Filtrer par type" id="compta-filter-type" onchange="renderCompta()" style="width:110px;">
-          <option value="">Tous</option><option value="recette">Recettes</option><option value="depense">Dépenses</option>
-        </select>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="exportComptaCSV()" title="Exporter CSV">CSV</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openComptaModal('virement')">Virement banque ↔ caisse</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="ouvrirNoteFrais()">+ Note de frais</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="ouvrirReleve()">Importer le relevé</button>
       </div>
-      <div class="card"><div class="table-wrap">
-        <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Montant CHF</th><th>Justificatif</th><th></th></tr></thead>
-        <tbody id="compta-tbody"></tbody></table>
-      </div></div>
-      <!-- Cartes mobile compta -->
-      <div id="compta-cards" style="display:none;flex-direction:column;gap:10px;"></div>
+      <div class="compta-onglets" id="compta-onglets" role="tablist" aria-label="Vues de la comptabilité">
+        <button type="button" role="tab" data-o="vue" class="on" aria-selected="true" onclick="comptaOnglet('vue')">Vue d'ensemble</button>
+        <button type="button" role="tab" data-o="journal" aria-selected="false" onclick="comptaOnglet('journal')">Journal</button>
+        <button type="button" role="tab" data-o="grandlivre" aria-selected="false" onclick="comptaOnglet('grandlivre')">Grand livre</button>
+        <button type="button" role="tab" data-o="etats" aria-selected="false" onclick="comptaOnglet('etats')">États financiers</button>
+        <button type="button" role="tab" data-o="budget" aria-selected="false" onclick="comptaOnglet('budget')">Budget</button>
+      </div>
+
+      <div class="compta-vue" data-o="vue">
+        <div class="card" id="compta-tresorerie" style="margin-bottom:16px;"></div>
+        <div class="card" id="compta-notes" style="margin-bottom:16px;"></div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">Recettes et dépenses, mois par mois</div>
+          <div id="compta-chart" class="gef-chart"></div>
+        </div>
+      </div>
+
+      <div class="compta-vue" data-o="journal" hidden>
+        <div class="toolbar compta-filtres">
+          <input type="search" id="cj-recherche" placeholder="Rechercher (n° de pièce, libellé, montant)" aria-label="Rechercher dans le journal" oninput="renderCompta()">
+          <select aria-label="Filtrer par type" id="compta-filter-type" onchange="renderCompta()"><option value="">Tous les types</option><option value="recette">Recettes</option><option value="depense">Dépenses</option><option value="virement">Virements</option></select>
+          <select aria-label="Filtrer par compte" id="cj-compte" onchange="renderCompta()"><option value="">Tous les comptes</option></select>
+          <select aria-label="Banque ou caisse" id="cj-treso" onchange="renderCompta()"><option value="">Banque et caisse</option><option value="banque">Banque</option><option value="caisse">Caisse</option></select>
+          <select aria-label="Justificatifs" id="cj-pj" onchange="renderCompta()"><option value="">Avec et sans justificatif</option><option value="sans">Sans justificatif</option><option value="avec">Avec justificatif</option></select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportComptaCSV()">Journal (CSV)</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="exportGrandLivreCSV()">Grand livre (CSV)</button>
+        </div>
+        <p id="cj-info" class="cj-info"></p>
+        <div class="card"><div class="table-wrap">
+          <table class="cj-table"><thead><tr><th>Pièce</th><th>Date</th><th>Libellé · compte</th><th class="cj-mt">Recette</th><th class="cj-mt">Dépense</th><th>Justif.</th><th></th></tr></thead>
+          <tbody id="compta-tbody"></tbody></table>
+        </div></div>
+        <div id="compta-cards" style="display:none;flex-direction:column;gap:10px;"></div>
+      </div>
+
+      <div class="compta-vue" data-o="grandlivre" hidden><div id="compta-grandlivre"></div></div>
+      <div class="compta-vue" data-o="etats" hidden><div id="compta-etats"></div></div>
+      <div class="compta-vue" data-o="budget" hidden><div id="compta-budget"></div></div>
     </div>
 
     <!-- STATISTIQUES -->
@@ -2475,11 +2600,11 @@ body.menu-ouvert{overflow:hidden}
     <div class="form-grid">
       <div class="form-group"><label>Date *</label><input id="c-date" type="date"></div>
       <div class="form-group"><label>Type</label>
-        <select id="c-type"><option value="recette">Recette</option><option value="depense">Dépense</option></select>
+        <select id="c-type" onchange="_majChampsCompta()"><option value="recette">Recette</option><option value="depense">Dépense</option><option value="virement">Virement banque ↔ caisse</option></select>
       </div>
-      <div class="form-group"><label>Catégorie</label>
-        <select id="c-cat"><option>Cotisation</option><option>Don</option><option>Subvention</option><option>Matériel</option><option>Événement</option><option>Autre</option></select>
-      </div>
+      <div class="form-group" id="c-cat-g"><label for="c-cat">Compte</label><select id="c-cat"></select></div>
+      <div class="form-group" id="c-compte-g"><label for="c-compte">Payé par</label><select id="c-compte"><option value="banque">Banque (1020)</option><option value="caisse">Caisse (1000)</option></select></div>
+      <div class="form-group" id="c-sens-g" style="display:none"><label for="c-sens">Sens du virement</label><select id="c-sens"><option value="banque">De la banque vers la caisse (retrait)</option><option value="caisse">De la caisse vers la banque (dépôt)</option></select></div>
       <div class="form-group"><label>Montant (CHF) *</label><input id="c-montant" type="number" min="0" step="0.01" placeholder="0.00"></div>
       <div class="form-group full"><label>Description *</label><input id="c-desc" type="text"></div>
     </div>
@@ -2505,6 +2630,7 @@ body.menu-ouvert{overflow:hidden}
       <div id="c-attachments-count" style="font-size:12px;color:var(--text3);margin-top:6px;display:none;"></div>
     </div>
 
+    <p id="c-trace" class="c-trace"></p>
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" onclick="closeModal('modal-compta')">Annuler</button>
       <button type="button" class="btn btn-primary" onclick="saveCompta()">Enregistrer</button>
@@ -2559,12 +2685,76 @@ body.menu-ouvert{overflow:hidden}
 <div class="modal-overlay" id="modal-releve">
   <div class="modal">
     <h3>Relevé bancaire</h3>
-    <p style="font-size:14px;color:var(--text2);margin:0 0 14px;line-height:1.5;">Exportez le relevé de compte depuis votre e-banking (fichier CSV ou camt.053 / camt.054) et choisissez-le ici. Les paiements qui portent la référence d'une facture sont reconnus automatiquement.</p>
+    <p style="font-size:14px;color:var(--text2);margin:0 0 14px;line-height:1.5;">Exportez le relevé de compte depuis votre e-banking (fichier CSV ou camt.053 / camt.054) et choisissez-le ici. Les paiements de cotisation sont reconnus grâce à la référence de la facture, les autres mouvements sont proposés pour la comptabilité, et le solde est contrôlé.</p>
     <label class="btn btn-secondary" style="cursor:pointer;">Choisir le fichier du relevé<input type="file" id="releve-fichier" accept=".csv,.txt,.xml,.camt,text/csv,text/xml,application/xml" style="display:none;" onchange="lireReleve(this)"></label>
     <div id="releve-resultat" style="margin-top:14px;"></div>
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" onclick="closeModal('modal-releve')">Fermer</button>
-      <button type="button" class="btn btn-primary" id="releve-valider" style="display:none;" onclick="validerReleve()">Marquer comme payées</button>
+      <button type="button" class="btn btn-primary" id="releve-valider" style="display:none;" onclick="validerReleve()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SOLDES DE DÉPART -->
+<div class="modal-overlay" id="modal-ouvertures">
+  <div class="modal">
+    <h3>Soldes de départ</h3>
+    <p class="fin-aide">Le vrai solde de chaque compte à une date, en général le 1er janvier. Tous les soldes de la comptabilité partent de là. Les écritures plus anciennes restent dans les recettes et dépenses de leur année, mais ne comptent plus dans le solde.</p>
+    <div class="form-grid">
+      <div class="form-group full"><label for="ouv-date">Date *</label><input id="ouv-date" type="date"></div>
+      <div class="form-group"><label for="ouv-banque">Banque (CHF) *</label><input id="ouv-banque" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+      <div class="form-group"><label for="ouv-caisse">Caisse (CHF)</label><input id="ouv-caisse" type="number" step="0.01" inputmode="decimal" placeholder="Pas de caisse"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-ouvertures')">Annuler</button>
+      <button type="button" class="btn btn-primary" onclick="saveOuvertures()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONTRÔLE AVEC LA BANQUE -->
+<div class="modal-overlay" id="modal-rappro">
+  <div class="modal">
+    <h3>Contrôler avec la banque</h3>
+    <p class="fin-aide">Recopiez le solde affiché par l'e-banking (ou compté dans la caisse) à une date : la comptabilité vous dit si elle correspond.</p>
+    <div class="form-grid">
+      <div class="form-group"><label for="rappro-compte">Compte</label><select id="rappro-compte" onchange="_majRappro()"></select></div>
+      <div class="form-group"><label for="rappro-date">Date</label><input id="rappro-date" type="date" onchange="_majRappro()"></div>
+      <div class="form-group full"><label for="rappro-solde">Solde selon la banque (CHF)</label><input id="rappro-solde" type="number" step="0.01" inputmode="decimal" oninput="_majRappro()"></div>
+    </div>
+    <div id="rappro-res" class="rappro-res"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-rappro')">Annuler</button>
+      <button type="button" class="btn btn-primary" onclick="saveRappro()">Enregistrer le contrôle</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOTE DE FRAIS -->
+<div class="modal-overlay" id="modal-note-frais">
+  <div class="modal">
+    <h3 id="nf-titre">Nouvelle note de frais</h3>
+    <p class="fin-aide">Une dépense avancée par un·e bénévole. Une autre personne du comité l'approuve, puis le remboursement s'inscrit tout seul dans la comptabilité.</p>
+    <div class="form-grid">
+      <div class="form-group full"><label for="nf-benef">Qui a payé ? *</label><input id="nf-benef" type="text" list="nf-benefs" autocomplete="off"><datalist id="nf-benefs"></datalist></div>
+      <div class="form-group"><label for="nf-date">Date de l'achat *</label><input id="nf-date" type="date"></div>
+      <div class="form-group"><label for="nf-montant">Montant (CHF) *</label><input id="nf-montant" type="number" min="0" step="0.05" inputmode="decimal" placeholder="0.00"></div>
+      <div class="form-group full"><label for="nf-desc">Ce qui a été acheté *</label><input id="nf-desc" type="text" placeholder="Ex. thermos et gobelets pour la maraude"></div>
+      <div class="form-group"><label for="nf-cat">Compte</label><select id="nf-cat"></select></div>
+      <div class="form-group"><label for="nf-compte">Remboursement</label><select id="nf-compte"><option value="banque">Par virement</option><option value="caisse">En espèces (caisse)</option></select></div>
+      <div class="form-group full"><label for="nf-iban">IBAN de la personne <span style="font-weight:400;color:var(--text3)">(si virement)</span></label><input id="nf-iban" type="text" autocomplete="off" placeholder="CH.."></div>
+    </div>
+    <div class="nf-tickets">
+      <div class="nf-tickets-t">Ticket de caisse</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">Photo du ticket<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="comptaAjouterFichier(this,_nfAttachments,_renderNfPJ)"></label>
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">Fichier<input type="file" multiple accept="image/*,.pdf" style="display:none;" onchange="comptaAjouterFichier(this,_nfAttachments,_renderNfPJ)"></label>
+      </div>
+      <div id="nf-pj" class="nf-pj-liste"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-note-frais')">Annuler</button>
+      <button type="button" class="btn btn-primary" onclick="saveNoteFrais()">Enregistrer</button>
     </div>
   </div>
 </div>
@@ -3263,17 +3453,16 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_authUser
 let _demandesEnAttente=0;
 function renderDashboard(){
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const chf=n=>n.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const chf=n=>n.toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
   const type=m=>(m.type||'').trim();
   const actifs=membres.filter(m=>type(m)==='Actif').length;
   const suisses=membres.filter(m=>type(m)==='Actif Suisse').length;
   const passifs=membres.filter(m=>type(m)==='Passif').length;
   const autres=membres.length-actifs-suisses-passifs;
   const total=membres.length;
-  const totalIn=compta.filter(c=>c.type==='recette').reduce((s,c)=>s+(+c.montant||0),0);
-  const totalOut=compta.filter(c=>c.type==='depense').reduce((s,c)=>s+(+c.montant||0),0);
-  const solde=totalIn-totalOut;
   const annee=new Date().getFullYear();
+  const {recettes:totalIn,depenses:totalOut}=_totauxAnnee(String(annee));
+  const solde=_soldeTotalAu(_aujourdhui());
   const cotisAnnee=cotisations.filter(c=>c.annee===annee);
   const cotisPayees=cotisAnnee.filter(c=>c.statut==='paye').length;
   const cotisAttente=cotisAnnee.filter(c=>c.statut!=='paye'&&(c.montant==null||c.montant>0)).length;
@@ -3305,7 +3494,7 @@ function renderDashboard(){
   set('db-facts',`
     <button type="button" class="db-fact c-ink" onclick="navTo('membres','Membres')"><span class="db-fact-label">Membres</span><span class="db-fact-num">${total}</span><span class="db-fact-sub">${actifs} actifs · ${suisses} actifs suisses · ${passifs} passifs${autres>0?' · '+autres+' sans statut':''}</span><span class="db-fact-fl">Voir les membres <i>→</i></span></button>
     <button type="button" class="db-fact c-gold" onclick="navTo('presences','Présences')">${anneau(presMoy/100)}<span class="db-fact-label">Présence moyenne</span><span class="db-fact-num">${presMoy}<small>%</small></span><span class="db-fact-sub">sur ${passes.length} événement${passes.length>1?'s':''} passé${passes.length>1?'s':''}</span><span class="db-fact-fl">Les présences <i>→</i></span></button>
-    <button type="button" class="db-fact c-line" onclick="navTo('compta','Comptabilité')"><span class="db-fact-label">Solde</span><span class="db-fact-num ${solde<0?'is-neg':''}">${solde<0?'−':''}${chf(Math.abs(solde))}<small>CHF</small></span><span class="db-fact-sub">${chf(totalIn)} de recettes · ${chf(totalOut)} de dépenses</span><span class="db-fact-fl">La comptabilité <i>→</i></span></button>
+    <button type="button" class="db-fact c-line" onclick="navTo('compta','Comptabilité')"><span class="db-fact-label">Solde</span><span class="db-fact-num ${solde<0?'is-neg':''}">${solde<0?'−':''}${chf(Math.abs(solde))}<small>CHF</small></span><span class="db-fact-sub">${annee} : ${chf(totalIn)} de recettes · ${chf(totalOut)} de dépenses</span><span class="db-fact-fl">La comptabilité <i>→</i></span></button>
     <button type="button" class="db-fact c-red" onclick="navTo('cotisations','Cotisations')">${anneau(cotisAnnee.length?cotisPayees/cotisAnnee.length:0)}<span class="db-fact-label">Cotisations ${annee}</span><span class="db-fact-num">${cotisPayees}<small>/ ${cotisAnnee.length}</small></span><span class="db-fact-sub">${cotisAnnee.length?(cotisAttente?cotisAttente+' en attente':'toutes réglées'):'pas encore générées'}</span><span class="db-fact-fl">Les cotisations <i>→</i></span></button>`,true);
 
   // À faire
@@ -3948,6 +4137,10 @@ function saveCotisation(){
   const avant=cotisations[i].statut;
   const data={statut:document.getElementById('cotis-statut').value,montant:parseFloat(document.getElementById('cotis-montant').value)||0,datePaiement:document.getElementById('cotis-date').value,annee:parseInt(document.getElementById('cotis-annee').value)||annee,notes:document.getElementById('cotis-notes').value};
   if(data.statut==='paye'&&!data.datePaiement)data.datePaiement=_aujourdhui();
+  {const e0=cotisations[i].comptaId&&compta.find(x=>x.id===cotisations[i].comptaId);
+   const change=e0&&(data.statut!=='paye'||data.datePaiement!==e0.date||Math.abs((+data.montant||0)-(+e0.montant||0))>=0.005);
+   if(e0&&change&&_dateVerrouillee(e0.date)){iosAlert(_msgVerrou(e0.date),'Exercice clôturé','🔒');return;}
+   if(data.statut==='paye'&&_dateVerrouillee(data.datePaiement)&&(!e0||change)){iosAlert(_msgVerrou(data.datePaiement),'Exercice clôturé','🔒');return;}}
   cotisations[i]={...cotisations[i],...data};const c=cotisations[i];
   // La comptabilité suit la cotisation : recette créée, mise à jour ou retirée
   if(c.statut==='paye')_lierCompta(c);else if(c.comptaId)_delierCompta(c);
@@ -4101,7 +4294,7 @@ function _lierCompta(c){
   const date=c.datePaiement||_aujourdhui(),montant=+c.montant||0;if(montant<=0)return;
   let e=c.comptaId&&compta.find(x=>x.id===c.comptaId);
   if(e){e.date=date;e.montant=montant;e.description=_descCompta(c);}
-  else{const id=Math.max(0,...compta.map(x=>x.id))+1;compta.push({id,date,type:'recette',categorie:'Cotisation',description:_descCompta(c),montant,attachments:[],cotisation:{membreId:c.membreId,annee:c.annee}});c.comptaId=id;}
+  else{const n=_nouvelleEcriture({date,type:'recette',compte:'banque',categorie:'Cotisation',description:_descCompta(c),montant,cotisation:{membreId:c.membreId,annee:c.annee}});c.comptaId=n.id;}
   save('gef_compta',compta);
 }
 function _delierCompta(c){compta=compta.filter(x=>x.id!==c.comptaId);delete c.comptaId;save('gef_compta',compta);}
@@ -4109,7 +4302,7 @@ function _appliquerPaiement(c,date){c.statut='paye';c.datePaiement=date||_aujour
 function marquerPayee(membreId,annee){
   const c=_cotis(membreId,annee),m=c&&_membreDe(c);if(!m)return;
   iosPrompt(`Date du paiement de ${m.prenom} ${m.nom} (${(+c.montant||COTIS_MONTANT).toFixed(2)} CHF) :`,_aujourdhui(),v=>{
-    if(!v)return;_appliquerPaiement(c,v);save('gef_cotisations',cotisations);renderCotisations();
+    if(!v)return;if(_dateVerrouillee(v)){iosAlert(_msgVerrou(v),'Exercice clôturé','🔒');return;}_appliquerPaiement(c,v);save('gef_cotisations',cotisations);renderCotisations();
     showToast('Cotisation payée · ajoutée à la comptabilité','✅','success');setTimeout(()=>_proposerQuittance(c),350);
   },{inputType:'date',title:'Paiement reçu',confirmLabel:'Enregistrer'});
 }
@@ -4146,68 +4339,117 @@ function _majCotisDocs(){
   el.innerHTML=(c.facture?`<p style="width:100%;margin:0 0 4px;font-size:13px;color:var(--text2);">Facture ${_e(c.facture.numero)} · ${_noteEnvoi(c)}</p>`:'')+`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerFacture(${a})">${c.facture?'Facture '+_e(c.facture.numero)+' (PDF)':'Créer la facture (PDF)'}</button>`+(c.statut==='paye'?`<button type="button" class="btn btn-sm btn-secondary" onclick="telechargerQuittance(${a})">Quittance (PDF)</button>`:'');
 }
 
-// ── Relevé bancaire : les paiements portant la référence d'une facture sont reconnus ──
-let _releveTrouves=[];
-function ouvrirReleve(){_releveTrouves=[];document.getElementById('releve-resultat').innerHTML='';document.getElementById('releve-valider').style.display='none';document.getElementById('releve-fichier').value='';document.getElementById('modal-releve').classList.add('open');}
-function _datesTexte(t){
-  let m=String(t).match(/(\d{4})-(\d{2})-(\d{2})/);if(m)return`${m[1]}-${m[2]}-${m[3]}`;
-  m=String(t).match(/(\d{2})[.\/](\d{2})[.\/](\d{4})/);if(m)return`${m[3]}-${m[2]}-${m[1]}`;return'';
-}
-function _entreesReleve(texte){
-  // camt.053 / camt.054 (XML) : une entrée par mouvement au crédit ; sinon une ligne par mouvement (CSV)
-  if(/<\s*(\w+:)?Document[\s>]/.test(texte)&&/Ntry/.test(texte)){
-    try{const x=new DOMParser().parseFromString(texte,'application/xml');const nt=[...x.getElementsByTagNameNS('*','Ntry')];
-      return nt.map(n=>{const ind=(n.getElementsByTagNameNS('*','CdtDbtInd')[0]||{}).textContent||'';const dt=(n.getElementsByTagNameNS('*','BookgDt')[0]||n.getElementsByTagNameNS('*','ValDt')[0]||{}).textContent||'';
-        return{credit:ind.trim()!=='DBIT',texte:n.textContent||'',date:_datesTexte(dt)};});}catch(e){}
+// ── Relevé bancaire : paiements de cotisation reconnus, autres mouvements à ajouter, contrôle du solde ──
+let _releve=null;
+function ouvrirReleve(){_releve=null;document.getElementById('releve-resultat').innerHTML='';document.getElementById('releve-valider').style.display='none';document.getElementById('releve-fichier').value='';document.getElementById('modal-releve').classList.add('open');}
+function _joursEntre(a,b){return Math.abs((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/86400000);}
+function _catReleve(m){
+  const t=(m.libelle||m.texte||'').toLowerCase();
+  if(m.montant>0){
+    if(/\bdon\b|donation|spende/.test(t))return'Don';
+    if(/subvention|subside|loterie|fondation|ville de gen|canton/.test(t))return'Subvention';
+    if(/cotis|mitglied/.test(t))return'Cotisation';
+    return'Autre';
   }
-  return String(texte).split(/\r?\n/).filter(l=>l.trim()).map(l=>({credit:true,texte:l,date:_datesTexte(l)}));
+  if(/frais|gebühr|gebuhr|fee|tenue de compte|kontoführ|commission|prix du compte|frais de port/.test(t)&&Math.abs(m.montant)<100)return'Frais bancaires';
+  if(/assurance|versicherung/.test(t))return'Assurance';
+  if(/infomaniak|hébergement|hebergement|domaine|poste|la poste|swisscom/.test(t))return'Administration';
+  return'Autre';
+}
+function _descReleve(m){
+  let d=String(m.libelle||m.texte||'').replace(/\s+/g,' ').trim();
+  d=d.replace(/\bRF\d{2}[A-Z0-9]{1,21}\b/g,'').replace(/\s·\s·/g,' ·').trim();
+  return(d||'Mouvement bancaire').slice(0,90);
 }
 function lireReleve(input){
   const f=input.files&&input.files[0];if(!f)return;
-  const r=new FileReader();r.onload=()=>{
-    const entrees=_entreesReleve(String(r.result||'')).filter(e=>e.credit);
-    const ouvertes=cotisations.filter(c=>c.statut!=='paye'&&c.facture&&c.facture.ref&&_membreDe(c));
-    _releveTrouves=[];
-    ouvertes.forEach(c=>{
+  const rd=new FileReader();rd.onload=()=>{
+    const lu=window.gefaisLireReleve?gefaisLireReleve(String(rd.result||'')):{format:'texte',mouvements:[],solde:null};
+    const mvts=lu.mouvements,deja=new Set(compta.map(e=>e.releve).filter(Boolean)),utilises=new Set();
+    // 1. Paiements de factures de cotisation (référence RF ou numéro de facture)
+    const trouves=[];
+    cotisations.filter(c=>c.statut!=='paye'&&c.facture&&c.facture.ref&&_membreDe(c)).forEach(c=>{
       const ref=c.facture.ref.toUpperCase(),num=String(c.facture.numero);
-      const e=entrees.find(x=>{const t=x.texte.toUpperCase().replace(/\s+/g,'');return t.includes(ref)||x.texte.includes(num)&&/GE.?FAIS|COTIS/i.test(x.texte);});
-      if(e)_releveTrouves.push({c,date:e.date||_aujourdhui(),parRef:e.texte.toUpperCase().replace(/\s+/g,'').includes(ref)});
+      const e=mvts.find(x=>!utilises.has(x.id)&&!deja.has(x.id)&&(x.montant==null||x.montant>0)&&(x.texte.toUpperCase().replace(/\s+/g,'').includes(ref)||x.texte.includes(num)&&/GE.?FAIS|COTIS/i.test(x.texte)));
+      if(e){utilises.add(e.id);const date=e.date||_aujourdhui();trouves.push({c,m:e,date,parRef:e.texte.toUpperCase().replace(/\s+/g,'').includes(ref),verrou:_dateVerrouillee(date)});}
     });
-    const res=document.getElementById('releve-resultat');
-    if(!_releveTrouves.length){res.innerHTML=`<p style="font-size:14px;color:var(--text2);">${entrees.length} mouvement${entrees.length>1?'s':''} lu${entrees.length>1?'s':''}, aucun paiement de facture reconnu. Les paiements faits sans la référence se marquent à la main avec « Payée ».</p>`;document.getElementById('releve-valider').style.display='none';return;}
-    res.innerHTML=`<p style="font-size:14px;color:var(--text2);margin:0 0 6px;">${entrees.length} mouvements lus · <b>${_releveTrouves.length} paiement${_releveTrouves.length>1?'s':''} reconnu${_releveTrouves.length>1?'s':''}</b> :</p>`+_releveTrouves.map((t,i)=>{const m=_membreDe(t.c);return`<label class="releve-ligne"><input type="checkbox" checked data-i="${i}"><span><b>${_e(m.prenom)} ${_e(m.nom)}</b> · facture ${_e(t.c.facture.numero)} · ${(+t.c.montant||COTIS_MONTANT).toFixed(2)} CHF<br><span style="color:var(--text3);font-size:12px;">payée le ${fmtDate(t.date)} · ${t.parRef?'référence exacte':'numéro de facture trouvé, à vérifier'}</span></span></label>`;}).join('');
-    document.getElementById('releve-valider').style.display='';
+    // 2. Autres mouvements : déjà en comptabilité, ou à ajouter
+    const libres=compta.filter(e=>!e.releve&&_effet(e,'banque')!==0),pris=new Set(),nouveaux=[],connus=[];
+    mvts.filter(m=>m.montant!=null&&!utilises.has(m.id)).forEach(m=>{
+      if(deja.has(m.id)){connus.push({m,e:compta.find(e=>e.releve===m.id),importe:true});return;}
+      const cand=libres.find(e=>!pris.has(e.id)&&Math.sign(_effet(e,'banque'))===Math.sign(m.montant)&&Math.abs(Math.abs(_effet(e,'banque'))-Math.abs(m.montant))<0.005&&e.date&&m.date&&_joursEntre(e.date,m.date)<=5);
+      if(cand){pris.add(cand.id);connus.push({m,e:cand,lier:true});return;}
+      nouveaux.push({m,desc:_descReleve(m),cat:_catReleve(m),verrou:!m.date||_dateVerrouillee(m.date)});
+    });
+    _releve={lu,trouves,nouveaux,connus};
+    _afficherReleve();
   };
-  r.readAsText(f);
+  rd.readAsText(f);
+}
+function _afficherReleve(){
+  const R=_releve,res=document.getElementById('releve-resultat');if(!R)return;
+  const{lu,trouves,nouveaux,connus}=R,n=lu.mouvements.length;
+  const dates=lu.mouvements.map(m=>m.date).filter(Boolean).sort();
+  let h=`<p class="rl-info">${n} mouvement${n>1?'s':''} lu${n>1?'s':''}${dates.length?` du ${_dateCourte(dates[0])} au ${_dateCourte(dates[dates.length-1])}`:''} · format ${lu.format==='camt'?'camt (ISO 20022)':lu.format==='csv'?'CSV':'non reconnu'}</p>`;
+  if(lu.format==='texte')h+=`<p class="fin-ko" style="font-size:13px">Les montants de ce fichier n’ont pas pu être lus : seuls les paiements de factures sont reconnus. Exportez plutôt le relevé au format CSV ou camt.053 depuis l’e-banking.</p>`;
+  if(trouves.length)h+=`<h4 class="rl-titre">Cotisations payées (${trouves.length})</h4>`+trouves.map((t,i)=>{const m=_membreDe(t.c);return`<label class="releve-ligne"><input type="checkbox" data-k="t" data-i="${i}" ${t.verrou?'disabled':'checked'} onchange="_majReleveSolde()"><span><b>${_e(m.prenom)} ${_e(m.nom)}</b> · facture ${_e(t.c.facture.numero)} · ${(+t.c.montant||COTIS_MONTANT).toFixed(2)} CHF<br><span class="rl-sous">payée le ${fmtDate(t.date)} · ${t.verrou?'exercice clôturé':t.parRef?'référence exacte':'numéro de facture trouvé, à vérifier'}</span></span></label>`;}).join('');
+  if(nouveaux.length){
+    const opts=type=>(CATS[type]||[]).map(c=>`<option value="${c[0]}">${c[1]} ${c[0]}</option>`).join('');
+    h+=`<h4 class="rl-titre">À ajouter en comptabilité (${nouveaux.length})</h4>`+nouveaux.map((x,i)=>{const t=x.m.montant>0?'recette':'depense';return`<div class="releve-ligne rl-nouveau"><input type="checkbox" data-k="n" data-i="${i}" ${x.verrou?'disabled':'checked'} onchange="_majReleveSolde()" aria-label="Ajouter ce mouvement"><div class="rl-corps"><div class="rl-haut"><span>${x.m.date?fmtDate(x.m.date):'date inconnue'}</span><b class="${x.m.montant>0?'amount-in':'amount-out'}">${x.m.montant>0?'+':'−'}${_chfF(Math.abs(x.m.montant))}</b></div><input type="text" class="rl-desc" data-i="${i}" value="${_e(x.desc)}" aria-label="Description"><select class="rl-cat" data-i="${i}" aria-label="Compte">${opts(t)}</select>${x.verrou?'<span class="rl-sous">exercice clôturé : non importable</span>':''}</div></div>`;}).join('');
+  }
+  if(connus.length)h+=`<details class="rl-connus"><summary>Déjà en comptabilité (${connus.length})</summary>${connus.map(x=>`<div class="rl-sous">${x.m.date?fmtDate(x.m.date):''} · ${_signeChf(x.m.montant)} · ${x.e?_e(x.e.num||'')+' '+_e(x.e.description):''}${x.lier?' (sera relié au relevé)':''}</div>`).join('')}</details>`;
+  if(!trouves.length&&!nouveaux.length&&!connus.length)h+=`<p class="fin-muted">Aucun mouvement à traiter.</p>`;
+  h+=`<div id="releve-solde"></div>`;
+  res.innerHTML=h;
+  res.querySelectorAll('.rl-cat').forEach(s=>{s.value=nouveaux[+s.dataset.i].cat;});
+  document.getElementById('releve-valider').style.display=(trouves.length||nouveaux.length||connus.some(x=>x.lier)||lu.solde)?'':'none';
+  _majReleveSolde();
+}
+function _releveChoisis(){
+  const R=_releve,ok=k=>[...document.querySelectorAll(`#releve-resultat input[type=checkbox][data-k=${k}]`)].filter(x=>x.checked).map(x=>+x.dataset.i);
+  return{t:ok('t').map(i=>R.trouves[i]),n:ok('n').map(i=>({...R.nouveaux[i],desc:(document.querySelector(`.rl-desc[data-i="${i}"]`)||{}).value||R.nouveaux[i].desc,cat:(document.querySelector(`.rl-cat[data-i="${i}"]`)||{}).value||R.nouveaux[i].cat}))};
+}
+function _majReleveSolde(){
+  const el=document.getElementById('releve-solde'),R=_releve;if(!el||!R)return;
+  const s=R.lu.solde;if(!s||s.montant==null||!s.date){el.innerHTML=R.lu.format==='texte'?'':`<p class="rl-sous" style="margin-top:12px">Ce relevé n’indique pas de solde : vous pouvez contrôler le solde à la main avec « Contrôler avec la banque ».</p>`;return;}
+  const c=_releveChoisis();
+  let calc=_soldeAu('banque',s.date);
+  c.t.forEach(t=>{if(t.date<=s.date)calc+=+t.c.montant||COTIS_MONTANT;});
+  c.n.forEach(x=>{if(x.m.date&&x.m.date<=s.date)calc+=x.m.montant;});
+  calc=Math.round(calc*100)/100;const ecart=Math.round((s.montant-calc)*100)/100;
+  el.innerHTML=`<div class="rl-controle ${Math.abs(ecart)<0.005?'ok':'ko'}"><b>Contrôle du solde au ${_dateCourte(s.date)}</b><div>Selon la banque : <b>${_signeChf(s.montant)} CHF</b> · selon la comptabilité après import : <b>${_signeChf(calc)} CHF</b></div><div>${Math.abs(ecart)<0.005?ic('check',14)+' Les comptes correspondent au relevé.':ic('alert',14)+` Écart de ${_signeChf(ecart)} CHF. ${finances.ouvertures.banque?'Vérifiez les mouvements non cochés, les écritures en double, ou des mouvements antérieurs au relevé.':'Aucun solde de départ n’est saisi : commencez par « Soldes de départ ».'}`}</div></div>`;
 }
 function validerReleve(){
-  const choisis=[...document.querySelectorAll('#releve-resultat input[type=checkbox]')].filter(x=>x.checked).map(x=>_releveTrouves[+x.dataset.i]).filter(Boolean);
-  if(!choisis.length){closeModal('modal-releve');return;}
-  choisis.forEach(t=>_appliquerPaiement(t.c,t.date));
-  save('gef_cotisations',cotisations);closeModal('modal-releve');renderCotisations();
-  const avecMail=choisis.filter(t=>_MAIL_RE.test(String((_membreDe(t.c)||{}).email||'').trim()));
-  showToast(`${choisis.length} cotisation${choisis.length>1?'s':''} payée${choisis.length>1?'s':''} · comptabilité à jour`,'✅','success');
+  const R=_releve;if(!R){closeModal('modal-releve');return;}
+  const c=_releveChoisis();let nC=0,nN=0,nL=0;
+  c.t.filter(t=>!t.verrou).forEach(t=>{_appliquerPaiement(t.c,t.date);const e=compta.find(x=>x.id===t.c.comptaId);if(e)e.releve=t.m.id;nC++;});
+  c.n.filter(x=>!x.verrou).forEach(x=>{_nouvelleEcriture({date:x.m.date,type:x.m.montant>0?'recette':'depense',compte:'banque',categorie:x.cat,description:(x.desc||'Mouvement bancaire').trim(),montant:Math.round(Math.abs(x.m.montant)*100)/100,releve:x.m.id});nN++;});
+  R.connus.filter(x=>x.lier&&x.e&&!_dateVerrouillee(x.e.date)).forEach(x=>{x.e.releve=x.m.id;nL++;});
+  const s=R.lu.solde;let msgSolde='';
+  if(s&&s.date&&s.montant!=null){const calc=_soldeAu('banque',s.date),ecart=Math.round((s.montant-calc)*100)/100;
+    finances.rapprochements.push({compte:'banque',date:s.date,soldeBanque:s.montant,soldeCompta:calc,ecart,le:new Date().toISOString(),par:_moi(),source:'releve'});
+    msgSolde=Math.abs(ecart)<0.005?' · solde identique au relevé':` · écart de ${_signeChf(ecart)} CHF avec le relevé`;}
+  if(nC)save('gef_cotisations',cotisations);
+  save('gef_compta',compta);_saveFin();
+  closeModal('modal-releve');renderCompta();if(typeof renderCotisations==='function')renderCotisations();
+  showToast(`${nN} mouvement${nN>1?'s':''} ajouté${nN>1?'s':''}${nC?` · ${nC} cotisation${nC>1?'s':''} payée${nC>1?'s':''}`:''}${msgSolde}`,msgSolde.includes('écart')?'⚠️':'✅',msgSolde.includes('écart')?'warn':'success');
+  const avecMail=c.t.filter(t=>!t.verrou&&_MAIL_RE.test(String((_membreDe(t.c)||{}).email||'').trim()));
   if(avecMail.length&&db)setTimeout(()=>iosConfirm(`Envoyer les quittances par e-mail (${avecMail.length}) ?`,async()=>{for(const t of avecMail)await _envoyerQuittance(t.c);},{confirmLabel:'Envoyer',title:'Quittances'}),400);
-}
-
-// ── Comptes annuels (PDF) ──
-function comptesAnnuels(){
-  if(!window.gefaisComptesPDF||!window.jspdf){iosAlert('Les outils PDF se chargent encore. Réessayez dans quelques secondes.');return;}
-  const d=new Date(),def=d.getMonth()<3?d.getFullYear()-1:d.getFullYear();
-  iosPrompt('Comptes de quelle année ?',def,v=>{
-    const annee=parseInt(v);if(!annee)return;
-    const ecr=compta.filter(e=>String(e.date||'').startsWith(annee+'-'));
-    const soldeDebut=compta.filter(e=>e.date&&e.date<`${annee}-01-01`).reduce((t,e)=>t+(e.type==='recette'?1:-1)*(+e.montant||0),0);
-    const co=cotisations.filter(c=>c.annee===annee&&c.statut!=='exonere'&&_membreDe(c));
-    const payees=co.filter(c=>c.statut==='paye');
-    gefaisComptesPDF({annee,ecritures:ecr,soldeDebut,cotis:{attendues:co.length,payees:payees.length,montantAttendu:co.reduce((t,c)=>t+(+c.montant||COTIS_MONTANT),0),montantPaye:payees.reduce((t,c)=>t+(+c.montant||0),0)}}).save(`comptes_gefais_${annee}.pdf`);
-  },{inputType:'number',title:'Comptes annuels',confirmLabel:'Créer le PDF'});
 }
 
 // ── FINANCES : comptes banque et caisse, soldes de départ, exercices, clôtures, notes de frais ──
 const COMPTES_NOMS={banque:'Banque',caisse:'Caisse'};
-const CATS_COMPTA=['Cotisation','Don','Subvention','Matériel','Événement','Frais bancaires','Autre'];
-function _finVide(){return{ouvertures:{},clotures:{},notesFrais:[],rapprochements:[],journal:[]};}
+// Plan comptable simplifié (inspiré du plan suisse PME, adapté à une association, comptabilité de caisse)
+const PLAN_COMPTABLE={'1000':'Caisse','1020':'Banque','1100':'Cotisations à recevoir','2000':'Notes de frais à rembourser','2900':'Capital de l\u2019association',
+  '3000':'Cotisations des membres','3100':'Dons','3200':'Subventions','3400':'Recettes d\u2019événements','3900':'Autres produits',
+  '4000':'Matériel des activités','4100':'Frais d\u2019événements','6300':'Assurances','6500':'Frais administratifs','6900':'Frais bancaires','6990':'Autres charges'};
+const CATS={recette:[['Cotisation','3000'],['Don','3100'],['Subvention','3200'],['Événement','3400'],['Autre','3900']],
+  depense:[['Matériel','4000'],['Événement','4100'],['Assurance','6300'],['Administration','6500'],['Frais bancaires','6900'],['Autre','6990']]};
+const CATS_COMPTA=[...new Set([...CATS.recette,...CATS.depense].map(c=>c[0]))];
+const COMPTE_TRESO={banque:'1020',caisse:'1000'};
+function _compteDe2(e){if(!e||e.type==='virement')return'';const l=CATS[e.type]||[];const f=l.find(x=>x[0]===e.categorie);return f?f[1]:(e.type==='recette'?'3900':'6990');}
+function _libCompte(n){return PLAN_COMPTABLE[n]||'';}
+function _finVide(){return{ouvertures:{},clotures:{},notesFrais:[],rapprochements:[],journal:[],budgets:{}};}
 function _finNorm(v){
   const f=_finVide();
   if(v&&typeof v==='object'&&!Array.isArray(v))Object.keys(f).forEach(k=>{if(v[k]!=null&&Array.isArray(v[k])===Array.isArray(f[k])&&typeof v[k]==='object')f[k]=v[k];});
@@ -4247,7 +4489,7 @@ function _msgVerrou(d){
   const a=String(d).slice(0,4),c=finances.clotures[a];
   return`L'exercice ${a} est clôturé${c?` depuis le ${_dateCourte(c.le)}`:''} : ses écritures ne peuvent plus être ajoutées, modifiées ni supprimées. Choisissez une date dans un exercice ouvert, ou rouvrez l'exercice ${a} depuis la comptabilité.`;
 }
-function _chfF(n){return(+n||0).toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function _chfF(n){return(+n||0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});} // 1’234.50, comme sur les factures
 function _signeChf(n){return(n<0?'−':'')+_chfF(Math.abs(n));}
 function _totauxAnnee(a){
   const l=compta.filter(e=>String(e.date||'').startsWith(a+'-'));
@@ -4394,7 +4636,7 @@ function ouvrirNoteFrais(id){
   document.getElementById('nf-date').value=n?n.date:_aujourdhui();
   document.getElementById('nf-montant').value=n?n.montant:'';
   document.getElementById('nf-desc').value=n?n.description:'';
-  document.getElementById('nf-cat').innerHTML=CATS_COMPTA.filter(c=>c!=='Cotisation'&&c!=='Don'&&c!=='Subvention').map(c=>`<option>${c}</option>`).join('');
+  document.getElementById('nf-cat').innerHTML=CATS.depense.filter(c=>c[0]!=='Frais bancaires').map(c=>`<option value="${c[0]}">${c[0]} (${c[1]})</option>`).join('');
   document.getElementById('nf-cat').value=n?n.categorie:'Matériel';
   document.getElementById('nf-compte').value=n?(n.compte||'banque'):'banque';
   document.getElementById('nf-iban').value=n?(n.iban||''):'';
@@ -4509,35 +4751,8 @@ function _refsProtegees(saufComptaId){
 let _comptaAttachments = []; // pièces jointes en cours d'édition
 let _photoViewerSrc = '';
 
-function openComptaModal(type){
-  editingCompta=null;
-  _comptaAttachments=[];
-  document.getElementById('modal-compta-title').textContent=type==='recette'?'Nouvelle recette':'Nouvelle dépense';
-  document.getElementById('c-type').value=type;
-  document.getElementById('c-date').value=new Date().toISOString().slice(0,10);
-  document.getElementById('c-montant').value='';
-  document.getElementById('c-desc').value='';
-  document.getElementById('c-cat').value='Autre';
-  _renderAttachmentsPreview();
-  document.getElementById('modal-compta').classList.add('open');
-}
-
-function editCompta(id){
-  editingCompta=id;
-  const c=compta.find(x=>x.id===id);
-  if(!c)return;
-  _comptaAttachments=(c.attachments||[]).map(a=>({...a}));
-  document.getElementById('modal-compta-title').textContent='Modifier une écriture';
-  document.getElementById('c-type').value=c.type;
-  document.getElementById('c-date').value=c.date;
-  document.getElementById('c-montant').value=c.montant;
-  document.getElementById('c-desc').value=c.description;
-  document.getElementById('c-cat').value=c.categorie||'Autre';
-  _renderAttachmentsPreview();
-  document.getElementById('modal-compta').classList.add('open');
-}
-
-function comptaAjouterFichier(input){
+function comptaAjouterFichier(input,liste,rendu){
+  liste=liste||_comptaAttachments;rendu=rendu||_renderAttachmentsPreview;
   const files=Array.from(input.files);
   files.forEach(file=>{
     if(file.type&&file.type.startsWith('image/')){
@@ -4554,8 +4769,8 @@ function comptaAjouterFichier(input){
           canvas.getContext('2d').drawImage(img,0,0,w,h);
           const dataUrl=canvas.toDataURL('image/jpeg',0.7);
           const nomJpg=/\.jpe?g$/i.test(file.name)?file.name:file.name.replace(/\.[^.]+$/,'')+'.jpg';
-          _comptaAttachments.push({name:nomJpg,type:'image/jpeg',size:Math.round(dataUrl.length*0.75),data:dataUrl});
-          _renderAttachmentsPreview();
+          liste.push({name:nomJpg,type:'image/jpeg',size:Math.round(dataUrl.length*0.75),data:dataUrl});
+          rendu();
         };
         img.src=ev.target.result;
       };
@@ -4565,8 +4780,8 @@ function comptaAjouterFichier(input){
     } else {
       const reader=new FileReader();
       reader.onload=e=>{
-        _comptaAttachments.push({name:file.name,type:file.type,size:file.size,data:e.target.result});
-        _renderAttachmentsPreview();
+        liste.push({name:file.name,type:file.type,size:file.size,data:e.target.result});
+        rendu();
       };
       reader.readAsDataURL(file);
     }
@@ -4631,139 +4846,337 @@ function telechargerPhoto(){
   a.click();
 }
 
+// ── Écritures : numéro de pièce, traçabilité, création commune ──
+function _prochainePiece(annee){
+  const n=compta.map(e=>String(e.num||'')).filter(x=>x.startsWith(annee+'-')).map(x=>parseInt(x.split('-')[1])||0);
+  return `${annee}-${String(Math.max(0,...n)+1).padStart(3,'0')}`;
+}
+function _nouvelleEcriture(data){
+  const e={id:Math.max(0,...compta.map(x=>+x.id||0))+1,attachments:[],...data};
+  e.num=_prochainePiece(String(e.date).slice(0,4));
+  e.creePar=_moi();e.creeLe=new Date().toISOString();
+  compta.push(e);return e;
+}
+// Écritures saisies avant la numérotation : numéro attribué dans l'ordre des dates (exercices ouverts)
+function _numeroterAnciennes(){
+  if(!_donneesChargees)return;
+  const sans=compta.filter(e=>!e.num&&e.date&&!_dateVerrouillee(e.date)).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.id-b.id));
+  if(!sans.length)return;
+  sans.forEach(e=>{e.num=_prochainePiece(String(e.date).slice(0,4));});
+  save('gef_compta',compta);
+}
+
+// ── Fenêtre d'écriture ──
+function _remplirCats(type,val){
+  const sel=document.getElementById('c-cat');const l=CATS[type]||CATS.depense;
+  sel.innerHTML=l.map(c=>`<option value="${c[0]}">${c[1]} · ${c[0]}</option>`).join('');
+  if(val&&!l.some(c=>c[0]===val))sel.add(new Option(val+' (ancienne catégorie)',val));
+  sel.value=val&&[...sel.options].some(o=>o.value===val)?val:(type==='recette'?'Autre':'Autre');
+}
+function _majChampsCompta(){
+  const t=document.getElementById('c-type').value,v=t==='virement';
+  document.getElementById('c-compte-g').style.display=v?'none':'';
+  document.getElementById('c-cat-g').style.display=v?'none':'';
+  document.getElementById('c-sens-g').style.display=v?'':'none';
+  if(!v){const cur=document.getElementById('c-cat').value;_remplirCats(t,(CATS[t]||[]).some(c=>c[0]===cur)?cur:'Autre');}
+}
+function openComptaModal(type){
+  editingCompta=null;_comptaAttachments=[];
+  document.getElementById('modal-compta-title').textContent=type==='recette'?'Nouvelle recette':type==='virement'?'Virement banque ↔ caisse':'Nouvelle dépense';
+  document.getElementById('c-type').value=type;
+  const a=_anneeCompta(),auj=_aujourdhui();
+  document.getElementById('c-date').value=auj.startsWith(a+'-')||_anneeCloturee(a)?auj:`${a}-12-31`;
+  document.getElementById('c-montant').value='';document.getElementById('c-desc').value='';
+  document.getElementById('c-compte').value='banque';document.getElementById('c-sens').value='banque';
+  _remplirCats(type==='virement'?'depense':type,'Autre');
+  document.getElementById('c-trace').textContent='';
+  _majChampsCompta();_renderAttachmentsPreview();
+  document.getElementById('modal-compta').classList.add('open');
+}
+function editCompta(id){
+  const c=compta.find(x=>x.id===id);if(!c)return;
+  if(_dateVerrouillee(c.date)){iosAlert(_msgVerrou(c.date),'Exercice clôturé','🔒');return;}
+  editingCompta=id;_comptaAttachments=(c.attachments||[]).map(a=>({...a}));
+  document.getElementById('modal-compta-title').textContent=`Modifier la pièce ${c.num||''}`.trim();
+  document.getElementById('c-type').value=c.type;
+  document.getElementById('c-date').value=c.date;document.getElementById('c-montant').value=c.montant;document.getElementById('c-desc').value=c.description||'';
+  document.getElementById('c-compte').value=_compteDe(c);document.getElementById('c-sens').value=c.de==='caisse'?'caisse':'banque';
+  _remplirCats(c.type==='virement'?'depense':c.type,c.categorie);
+  const tr=[c.creePar?`Saisie par ${_nomDe(c.creePar)} le ${_dateCourte(c.creeLe)}`:'',c.modifiePar?`modifiée par ${_nomDe(c.modifiePar)} le ${_dateCourte(c.modifieLe)}`:'',c.cotisation?'liée à une cotisation':'',c.noteFrais?'remboursement d’une note de frais':'',c.releve?'importée du relevé bancaire':''].filter(Boolean).join(' · ');
+  document.getElementById('c-trace').textContent=tr;
+  _majChampsCompta();_renderAttachmentsPreview();
+  document.getElementById('modal-compta').classList.add('open');
+}
 let _comptaEnregistrement=false;
 async function saveCompta(){
-  const montant=parseFloat(document.getElementById('c-montant').value);
-  const desc=document.getElementById('c-desc').value.trim();
+  const montant=parseFloat(document.getElementById('c-montant').value),desc=document.getElementById('c-desc').value.trim();
+  const type=document.getElementById('c-type').value,date=document.getElementById('c-date').value;
+  if(!date){iosAlert('Indiquez la date.');return;}
   if(!desc||isNaN(montant)||montant<=0){iosAlert('Description et montant requis.');return;}
+  const ancien=editingCompta?compta.find(c=>c.id===editingCompta):null;
+  const bloque=[date,ancien&&ancien.date].find(d=>_dateVerrouillee(d));
+  if(bloque){iosAlert(_msgVerrou(bloque),'Exercice clôturé','🔒');return;}
   if(_comptaEnregistrement)return;
-  // Les nouveaux fichiers sont d'abord rangés chacun à part (voir _pjRanger)
   const nouveaux=_comptaAttachments.filter(a=>a.data&&!a.ref);
-  if(nouveaux.length&&db&&_donneesChargees){
-    _comptaEnregistrement=true;
-    _showSaveStatus('saving','Envoi des pièces jointes…');
-    try{await Promise.all(nouveaux.map(a=>_pjRanger(a)));}finally{_comptaEnregistrement=false;}
-  }
-  const avant=editingCompta?((compta.find(c=>c.id===editingCompta)||{}).attachments||[]).map(a=>a.ref).filter(Boolean):[];
-  const data={
-    date:document.getElementById('c-date').value,
-    type:document.getElementById('c-type').value,
-    categorie:document.getElementById('c-cat').value,
-    description:desc,
-    montant,
-    attachments:[..._comptaAttachments]
-  };
-  if(editingCompta){
-    const i=compta.findIndex(c=>c.id===editingCompta);
-    compta[i]={...compta[i],...data};
-  } else {
-    compta.push({id:Math.max(0,...compta.map(c=>c.id))+1,...data});
-  }
+  if(nouveaux.length&&db&&_donneesChargees){_comptaEnregistrement=true;_showSaveStatus('saving','Envoi des pièces jointes…');try{await Promise.all(nouveaux.map(a=>_pjRanger(a)));}finally{_comptaEnregistrement=false;}}
+  const avant=ancien?(ancien.attachments||[]).map(a=>a.ref).filter(Boolean):[];
+  const data={date,type,description:desc,montant:Math.round(montant*100)/100,attachments:[..._comptaAttachments]};
+  if(type==='virement'){const de=document.getElementById('c-sens').value==='caisse'?'caisse':'banque';Object.assign(data,{de,vers:de==='banque'?'caisse':'banque',categorie:'Virement interne'});}
+  else Object.assign(data,{compte:document.getElementById('c-compte').value==='caisse'?'caisse':'banque',categorie:document.getElementById('c-cat').value});
+  if(ancien){
+    const i=compta.findIndex(c=>c.id===editingCompta);const n={...compta[i],...data,modifiePar:_moi(),modifieLe:new Date().toISOString()};
+    if(type==='virement')delete n.compte;else{delete n.de;delete n.vers;}
+    compta[i]=n;
+  }else _nouvelleEcriture(data);
   save('gef_compta',compta);
-  // Fichiers retirés de l'écriture : leur document est supprimé
-  const gardes=new Set(_comptaAttachments.map(a=>a.ref).filter(Boolean));
-  if(_donneesChargees)_pjSupprimer(avant.filter(r=>!gardes.has(r)));
-  closeModal('modal-compta');
+  const gardes=new Set(_comptaAttachments.map(a=>a.ref).filter(Boolean)),proteges=_refsProtegees(editingCompta);
+  if(_donneesChargees)_pjSupprimer(avant.filter(r=>!gardes.has(r)&&!proteges.has(r)));
+  closeModal('modal-compta');renderCompta();
+}
+function deleteCompta(id){
+  const c=compta.find(x=>x.id===id);if(!c)return;
+  if(_dateVerrouillee(c.date)){iosAlert(_msgVerrou(c.date),'Exercice clôturé','🔒');return;}
+  const nf=c.noteFrais&&finances.notesFrais.find(n=>n.id===c.noteFrais);
+  confirmDelete(`Supprimer la pièce ${c.num||''} ?`.replace('  ',' '),`${c.description} · ${(+c.montant).toFixed(2)} CHF. Elle sera supprimée définitivement.${c.cotisation?' La cotisation liée repassera « à payer ».':''}${nf?' La note de frais repassera « à rembourser ».':''}`,()=>{
+    compta=compta.filter(x=>x.id!==id);let cm=false;
+    cotisations.forEach(k=>{if(k.comptaId===id){delete k.comptaId;if(k.statut==='paye'){k.statut='impaye';delete k.datePaiement;}cm=true;}});
+    if(nf){nf.statut='approuvee';delete nf.rembourseLe;delete nf.remboursePar;delete nf.comptaId;}
+    _journal('suppression',`Pièce ${c.num||c.id} : ${c.description} (${(+c.montant).toFixed(2)})`);
+    save('gef_compta',compta);_saveFin();if(cm)save('gef_cotisations',cotisations);
+    const pr=_refsProtegees(id);if(_donneesChargees)_pjSupprimer((c.attachments||[]).map(a=>a.ref).filter(r=>r&&!pr.has(r)));
+    renderCompta();
+  });
+}
+
+// ── Page Comptabilité : onglets ──
+let _comptaOnglet='vue';
+function comptaOnglet(o){
+  _comptaOnglet=o;
+  document.querySelectorAll('#compta-onglets button').forEach(b=>{const on=b.dataset.o===o;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});
+  document.querySelectorAll('.compta-vue').forEach(v=>v.hidden=v.dataset.o!==o);
   renderCompta();
 }
-
-function deleteCompta(id){
-  const c=compta.find(x=>x.id===id);
-  if(!c)return;
-  confirmDelete(`Supprimer ${c.description} ?`,`Cette écriture de ${c.montant.toFixed(2)} CHF sera supprimée définitivement.`,()=>{compta=compta.filter(x=>x.id!==id);cotisations.forEach(k=>{if(k.comptaId===id)delete k.comptaId;});save('gef_compta',compta);if(_donneesChargees)_pjSupprimer((c.attachments||[]).map(a=>a.ref));renderCompta();});
+function _typeCompta(c){
+  if(c.type==='virement')return{badge:'<span class="badge badge-virement">Virement</span>',signe:'',cls:'amount-neutre',couleur:'var(--text2)',icone:'refresh'};
+  const r=c.type==='recette';
+  return{badge:`<span class="badge ${r?'badge-recette':'badge-depense'}">${r?'Recette':'Dépense'}</span>`,signe:r?'+':'−',cls:r?'amount-in':'amount-out',couleur:r?'var(--green)':'var(--red)',icone:r?'arrow-in':'arrow-out'};
+}
+const _SVG_CRAYON='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const _SVG_POUBELLE='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>';
+function _actionsCompta(c){
+  if(_dateVerrouillee(c.date))return`<span class="fin-verrou" title="Exercice clôturé">${ic('lock',15)}</span>`;
+  return`<button type="button" class="btn-icon" aria-label="Modifier la pièce ${_e(c.num||'')}" onclick="editCompta(${c.id})">${_SVG_CRAYON}</button><button type="button" class="btn-icon" aria-label="Supprimer la pièce ${_e(c.num||'')}" onclick="deleteCompta(${c.id})">${_SVG_POUBELLE}</button>`;
+}
+function _ecrituresAnnee(a){return compta.filter(c=>String(c.date||'').startsWith(a+'-'));}
+function renderCompta(){
+  _populateComptaAnnee();_numeroterAnciennes();
+  const a=_anneeCompta(),t=_totauxAnnee(a),fin=_finAnnee(a),cpt=_comptesUtilises(),treso=_soldeTotalAu(fin);
+  const sub=document.getElementById('compta-sous-titre');
+  if(sub)sub.textContent=`Exercice ${a}${_anneeCloturee(a)?' · clôturé':''} · comptabilité de caisse · ${_ecrituresAnnee(a).length} pièce${_ecrituresAnnee(a).length>1?'s':''}`;
+  document.getElementById('compta-summary').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Recettes ${a}</div><div class="stat-value amount-in">${_chfF(t.recettes)}<span>CHF</span></div></div>
+    <div class="stat-card"><div class="stat-label">Dépenses ${a}</div><div class="stat-value amount-out">${_chfF(t.depenses)}<span>CHF</span></div></div>
+    <div class="stat-card"><div class="stat-label">Résultat ${a}</div><div class="stat-value ${t.resultat<0?'amount-out':'amount-bal'}">${_signeChf(t.resultat)}<span>CHF</span></div></div>
+    <div class="stat-card"><div class="stat-label">Trésorerie${fin===_aujourdhui()?'':' au 31.12'}</div><div class="stat-value ${treso<0?'amount-out':'amount-bal'}">${_signeChf(treso)}<span>CHF</span></div>${cpt.length>1?`<div class="stat-sub">${cpt.map(c=>COMPTES_NOMS[c]+' '+_signeChf(_soldeAu(c,fin))).join(' · ')}</div>`:''}</div>`;
+  if(_comptaOnglet==='vue'){_renderTresorerie();_renderNotesFrais();_renderGraphCompta(a);}
+  else if(_comptaOnglet==='journal')_renderJournal(a);
+  else if(_comptaOnglet==='grandlivre')_renderGrandLivre(a);
+  else if(_comptaOnglet==='etats')_renderEtats(a);
+  else if(_comptaOnglet==='budget')_renderBudget(a);
+}
+function _renderGraphCompta(a){
+  const chartEl=document.getElementById('compta-chart');if(!chartEl)return;
+  const byMonth={};_ecrituresAnnee(a).filter(c=>c.type!=='virement').forEach(c=>{const m=c.date.slice(0,7);if(!byMonth[m])byMonth[m]={in:0,out:0};byMonth[m][c.type==='recette'?'in':'out']+=+c.montant||0;});
+  const months=Object.keys(byMonth).sort(),maxVal=Math.max(...months.map(m=>Math.max(byMonth[m].in,byMonth[m].out)),1);
+  const mois=['','Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+  const barre=(v,coul,signe)=>`<div style="display:flex;align-items:center;gap:8px;"><span style="font-size:10px;color:${coul};width:20px;text-align:right;flex-shrink:0;">${signe}</span><div style="flex:1;height:12px;background:var(--bg3);border-radius:6px;overflow:hidden;"><div style="height:100%;width:${Math.round(v/maxVal*100)}%;background:${coul};border-radius:6px;"></div></div><span style="font-size:11px;font-weight:600;color:${coul};min-width:52px;text-align:right;">${v.toFixed(0)} CHF</span></div>`;
+  chartEl.innerHTML=months.length?months.map(m=>{const [y,mo]=m.split('-'),solde=byMonth[m].in-byMonth[m].out;
+    return`<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;"><span style="font-size:12px;font-weight:700;color:var(--text2);">${mois[parseInt(mo)]} ${y}</span><span style="font-size:13px;font-weight:800;color:${solde>=0?'var(--green)':'var(--red)'};">${solde>=0?'+':''}${solde.toFixed(0)} CHF</span></div><div style="display:flex;flex-direction:column;gap:4px;">${barre(byMonth[m].in,'var(--green)','+')}${barre(byMonth[m].out,'var(--red)','−')}</div><div style="height:1px;background:var(--border);margin-top:10px;"></div></div>`;}).join('')
+    :`<p style="color:var(--text3);font-size:13px;text-align:center;padding:16px 0;">Aucune écriture en ${a}.</p>`;
 }
 
-function renderCompta(){
-  const ft=document.getElementById('compta-filter-type').value;
-  const list=compta.filter(c=>(!ft||c.type===ft)).sort((a,b)=>b.date.localeCompare(a.date));
-  const totalIn=compta.filter(c=>c.type==='recette').reduce((s,c)=>s+c.montant,0);
-  const totalOut=compta.filter(c=>c.type==='depense').reduce((s,c)=>s+c.montant,0);
-  document.getElementById('compta-summary').innerHTML=`
-    <div class="stat-card"><div class="stat-label">Recettes</div><div class="stat-value amount-in">${totalIn.toFixed(2)}<span>CHF</span></div></div>
-    <div class="stat-card"><div class="stat-label">Dépenses</div><div class="stat-value amount-out">${totalOut.toFixed(2)}<span>CHF</span></div></div>
-    <div class="stat-card"><div class="stat-label">Solde</div><div class="stat-value amount-bal">${(totalIn-totalOut).toFixed(2)}<span>CHF</span></div></div>
-  `;
-  // Graphique évolution par mois
-  const chartEl=document.getElementById('compta-chart');
-  if(chartEl){
-    const byMonth={};
-    compta.forEach(c=>{const m=c.date.slice(0,7);if(!byMonth[m])byMonth[m]={in:0,out:0};byMonth[m][c.type==='recette'?'in':'out']+=c.montant;});
-    const months=Object.keys(byMonth).sort();
-    const maxVal=Math.max(...months.map(m=>Math.max(byMonth[m].in,byMonth[m].out)),1);
-    chartEl.innerHTML=months.length?months.map(m=>{
-      const [y,mo]=m.split('-');
-      const mois=['','Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
-      const solde=byMonth[m].in-byMonth[m].out;
-      const pIn=Math.round(byMonth[m].in/maxVal*100);
-      const pOut=Math.round(byMonth[m].out/maxVal*100);
-      const soldeColor=solde>=0?'var(--green)':'var(--red)';
-      return`<div style="margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <span style="font-size:12px;font-weight:700;color:var(--text2);">${mois[parseInt(mo)]} ${y}</span>
-          <span style="font-size:13px;font-weight:800;color:${soldeColor};">${solde>=0?'+':''}${solde.toFixed(0)} CHF</span>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:10px;color:var(--green);width:20px;text-align:right;flex-shrink:0;">+</span>
-            <div style="flex:1;height:12px;background:var(--bg3);border-radius:6px;overflow:hidden;">
-              <div style="height:100%;width:${pIn}%;background:var(--green);border-radius:6px;transition:width 0.5s ease;"></div>
-            </div>
-            <span style="font-size:11px;font-weight:600;color:var(--green);min-width:52px;text-align:right;">${byMonth[m].in.toFixed(0)} CHF</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:10px;color:var(--red);width:20px;text-align:right;flex-shrink:0;">−</span>
-            <div style="flex:1;height:12px;background:var(--bg3);border-radius:6px;overflow:hidden;">
-              <div style="height:100%;width:${pOut}%;background:var(--red);border-radius:6px;transition:width 0.5s ease;"></div>
-            </div>
-            <span style="font-size:11px;font-weight:600;color:var(--red);min-width:52px;text-align:right;">${byMonth[m].out.toFixed(0)} CHF</span>
-          </div>
-        </div>
-        <div style="height:1px;background:var(--border);margin-top:10px;"></div>
-      </div>`;
-    }).join(''):'<p style="color:var(--text3);font-size:13px;text-align:center;padding:16px 0;">Aucune écriture enregistrée.</p>';
-  }
+// ── Journal : toutes les pièces, filtres ──
+function _filtresJournal(){
+  const g=id=>(document.getElementById(id)||{}).value||'';
+  return{q:g('cj-recherche').trim().toLowerCase(),type:g('compta-filter-type'),compte:g('cj-compte'),tres:g('cj-treso'),pj:g('cj-pj')};
+}
+function _peuplerFiltreComptes(a){
+  const sel=document.getElementById('cj-compte');if(!sel)return;const v=sel.value;
+  const us=[...new Set(_ecrituresAnnee(a).map(_compteDe2).filter(Boolean))].sort();
+  sel.innerHTML='<option value="">Tous les comptes</option>'+us.map(n=>`<option value="${n}">${n} ${_e(_libCompte(n))}</option>`).join('');
+  sel.value=us.includes(v)?v:'';
+}
+function _lignesJournal(a){
+  const f=_filtresJournal();
+  return _ecrituresAnnee(a).filter(c=>{
+    if(f.type&&c.type!==f.type)return false;
+    if(f.compte&&_compteDe2(c)!==f.compte)return false;
+    if(f.tres&&!(c.type==='virement'?(c.de===f.tres||c.vers===f.tres):_compteDe(c)===f.tres))return false;
+    if(f.pj==='sans'&&((c.attachments||[]).length||c.type==='virement'))return false;
+    if(f.pj==='avec'&&!(c.attachments||[]).length)return false;
+    if(f.q&&!`${c.num||''} ${c.description||''} ${c.categorie||''} ${_compteDe2(c)} ${(+c.montant).toFixed(2)}`.toLowerCase().includes(f.q))return false;
+    return true;
+  }).sort((x,y)=>String(y.date).localeCompare(String(x.date))||String(y.num||'').localeCompare(String(x.num||'')));
+}
+function _renderJournal(a){
+  _peuplerFiltreComptes(a);
+  const list=_lignesJournal(a),plusieurs=_comptesUtilises().length>1;
+  const tot=list.reduce((o,c)=>{if(c.type==='recette')o.r+=+c.montant||0;else if(c.type==='depense')o.d+=+c.montant||0;return o;},{r:0,d:0});
+  const sansPj=_ecrituresAnnee(a).filter(c=>c.type!=='virement'&&!(c.attachments||[]).length).length;
+  document.getElementById('cj-info').innerHTML=`${list.length} pièce${list.length>1?'s':''} · recettes ${_chfF(tot.r)} · dépenses ${_chfF(tot.d)}${sansPj?` · <button type="button" class="lien-bouton" onclick="document.getElementById('cj-pj').value='sans';renderCompta()">${sansPj} sans justificatif</button>`:''}`;
+  const tr=c=>c.type==='virement'?`${COMPTES_NOMS[c.de]} → ${COMPTES_NOMS[c.vers]}`:COMPTES_NOMS[_compteDe(c)];
   document.getElementById('compta-tbody').innerHTML=list.map(c=>{
-    const atts=c.attachments||[];
-    const thumbs=atts.map((a,i)=>({a,i})).filter(({a})=>a.type&&a.type.startsWith('image/')&&(a.thumb||a.data)).slice(0,3);
-    const justif=thumbs.length
-      ? thumbs.map(({a,i})=>`<img src="${a.thumb||a.data}" alt="" class="attach-thumb" style="width:32px;height:32px;border-radius:6px;object-fit:cover;cursor:pointer;" onclick="voirPJCompta(${c.id},${i})" title="${_e(a.name)}">`).join('')
-      : (atts.length?`<span style="font-size:11px;color:var(--text3);">📎 ${atts.length}</span>`:'<span style="color:var(--border);">—</span>');
+    const atts=c.attachments||[],ty=_typeCompta(c),n=_compteDe2(c);
+    const thumbs=atts.map((x,i)=>({x,i})).filter(({x})=>x.type&&x.type.startsWith('image/')&&(x.thumb||x.data)).slice(0,2);
+    const justif=thumbs.length?thumbs.map(({x,i})=>`<img src="${x.thumb||x.data}" alt="Justificatif" class="attach-thumb" style="width:30px;height:30px;border-radius:4px;object-fit:cover;cursor:pointer;" onclick="voirPJCompta(${c.id},${i})">`).join(''):(atts.length?`<button type="button" class="lien-bouton" onclick="voirPJCompta(${c.id},0)">${ic('clip',12)} ${atts.length}</button>`:(c.type==='virement'?'':'<span class="fin-ko" title="Sans justificatif">—</span>'));
     return`<tr>
-      <td>${fmtDate(c.date)}</td>
-      <td><span class="badge ${c.type==='recette'?'badge-recette':'badge-depense'}">${c.type==='recette'?'Recette':'Dépense'}</span></td>
-      <td class="td-name">${_e(c.description)}</td>
-      <td class="${c.type==='recette'?'amount-in':'amount-out'}" style="font-weight:600">${c.type==='recette'?'+':'−'}${c.montant.toFixed(2)}</td>
+      <td class="cj-num">${_e(c.num||'')}</td>
+      <td style="white-space:nowrap">${fmtDate(c.date)}</td>
+      <td class="td-name">${_e(c.description)}<div class="cj-meta">${n?`<b>${n}</b> ${_e(_libCompte(n))}`:'Virement interne'}${plusieurs||c.type==='virement'?' · '+tr(c):''}${c.noteFrais?' · note de frais':''}${c.releve?' · relevé':''}</div></td>
+      <td class="amount-in cj-mt">${c.type==='recette'?_chfF(c.montant):''}</td>
+      <td class="amount-out cj-mt">${c.type==='depense'?_chfF(c.montant):c.type==='virement'?`<span style="color:var(--text3)">${_chfF(c.montant)}</span>`:''}</td>
       <td>${justif}</td>
-      <td style="white-space:nowrap"><button type="button" class="btn-icon" onclick="editCompta(${c.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><button type="button" class="btn-icon" onclick="deleteCompta(${c.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></button></td>
+      <td style="white-space:nowrap">${_actionsCompta(c)}</td>
     </tr>`;
-  }).join('');
-  // Cartes mobile
+  }).join('')||`<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:24px;">Aucune pièce${_filtresJournal().q||_filtresJournal().type||_filtresJournal().compte||_filtresJournal().pj||_filtresJournal().tres?' pour ces filtres':' en '+a}</td></tr>`;
   const cards=document.getElementById('compta-cards');
-  if(cards) cards.innerHTML=list.map(c=>{
-    const atts=c.attachments||[];
-    const isIn=c.type==='recette';
-    const color=isIn?'var(--green)':'var(--red)';
-    const icon=ic(isIn?'arrow-in':'arrow-out',18);
+  if(cards)cards.innerHTML=list.map(c=>{
+    const atts=c.attachments||[],ty=_typeCompta(c),n=_compteDe2(c);
     return`<div class="compta-card-v2">
-      <div class="compta-card-v2-stripe" style="background:${color};"></div>
-      <div class="compta-card-v2-icon" style="color:${color};">${icon}</div>
+      <div class="compta-card-v2-stripe" style="background:${ty.couleur};"></div>
       <div class="compta-card-v2-body">
         <div class="compta-card-v2-desc">${_e(c.description)}</div>
-        <div class="compta-card-v2-meta">
-          <span>${fmtDate(c.date)}</span>
-          ${c.categorie?`<span>· ${_e(c.categorie)}</span>`:''}
-          ${atts.length?`<span class="cc-att">· ${ic('clip',12)} ${atts.length}</span>`:''}
-        </div>
+        <div class="compta-card-v2-meta"><span>${_e(c.num||'')}</span><span>· ${fmtDate(c.date)}</span><span>· ${n?n+' '+_e(_libCompte(n)):'Virement '+_e(tr(c))}</span>${plusieurs&&c.type!=='virement'?`<span>· ${COMPTES_NOMS[_compteDe(c)]}</span>`:''}${atts.length?`<span class="cc-att">· ${ic('clip',12)} ${atts.length}</span>`:(c.type==='virement'?'':'<span class="fin-ko">· sans justificatif</span>')}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
-        <div class="compta-card-v2-amount" style="color:${color};">${isIn?'+':'−'}${c.montant.toFixed(2)}<span style="font-size:12px;font-weight:500;"> CHF</span></div>
-        <div class="compta-card-v2-actions">
-          <button type="button" class="btn-icon" onclick="editCompta(${c.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
-          <button type="button" class="btn-icon" onclick="deleteCompta(${c.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></button>
-        </div>
+        <div class="compta-card-v2-amount" style="color:${ty.couleur};">${ty.signe}${(+c.montant).toFixed(2)}</div>
+        <div class="compta-card-v2-actions">${_actionsCompta(c)}</div>
       </div>
-    </div>`;
-  }).join('');
+    </div>`;}).join('')||`<p style="color:var(--text3);font-size:13px;text-align:center;padding:16px 0;">Aucune pièce.</p>`;
+}
+
+// ── Grand livre : mouvements par compte, avec cumul ──
+function _renderGrandLivre(a){
+  const el=document.getElementById('compta-grandlivre');if(!el)return;
+  const ecr=_ecrituresAnnee(a).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.num||'').localeCompare(String(y.num||'')));
+  const blocs=[];
+  // Comptes de trésorerie : solde reporté, mouvements, solde final
+  _comptesUtilises().forEach(c=>{
+    const o=finances.ouvertures[c],avant=o&&o.date&&o.date.slice(0,4)===a&&o.date>`${a}-01-01`;
+    let s=avant?(+o.montant||0):_soldeAu(c,`${+a-1}-12-31`);const debut=s;
+    const lignes=ecr.filter(e=>_effet(e,c)!==0&&(!o||!o.date||e.date>=o.date)).map(e=>{const m=_effet(e,c);s+=m;return`<tr><td class="cj-num">${_e(e.num||'')}</td><td>${fmtDate(e.date)}</td><td>${_e(e.description)}</td><td class="cj-mt">${m>0?_chfF(m):''}</td><td class="cj-mt">${m<0?_chfF(-m):''}</td><td class="cj-mt"><b>${_signeChf(s)}</b></td></tr>`;}).join('');
+    blocs.push(`<div class="gl-bloc"><div class="gl-titre"><b>${COMPTE_TRESO[c]}</b> ${COMPTES_NOMS[c]}<span>${avant?'Solde de départ le '+_dateCourte(o.date):'Solde reporté au 1.1.'+a} : ${_signeChf(debut)}</span></div>
+      <div class="table-wrap"><table class="gl-table"><thead><tr><th>Pièce</th><th>Date</th><th>Libellé</th><th class="cj-mt">Entrée</th><th class="cj-mt">Sortie</th><th class="cj-mt">Solde</th></tr></thead><tbody>${lignes||'<tr><td colspan="6" class="fin-muted">Aucun mouvement</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="5">Solde au ${a===_aujourdhui().slice(0,4)?_dateCourte(_aujourdhui()):'31.12.'+a}</td><td class="cj-mt"><b>${_signeChf(s)}</b></td></tr></tfoot></table></div></div>`);
+  });
+  // Comptes de produits et de charges
+  const parCompte={};ecr.filter(e=>e.type!=='virement').forEach(e=>{const n=_compteDe2(e);(parCompte[n]=parCompte[n]||[]).push(e);});
+  Object.keys(parCompte).sort().forEach(n=>{
+    let cum=0;const lignes=parCompte[n].map(e=>{cum+=+e.montant||0;return`<tr><td class="cj-num">${_e(e.num||'')}</td><td>${fmtDate(e.date)}</td><td>${_e(e.description)}</td><td class="cj-mt">${COMPTES_NOMS[_compteDe(e)]}</td><td class="cj-mt">${_chfF(e.montant)}</td><td class="cj-mt">${_chfF(cum)}</td></tr>`;}).join('');
+    blocs.push(`<div class="gl-bloc"><div class="gl-titre"><b>${n}</b> ${_e(_libCompte(n))}<span>${n<'4'?'Produits':'Charges'} · ${parCompte[n].length} pièce${parCompte[n].length>1?'s':''}</span></div>
+      <div class="table-wrap"><table class="gl-table"><thead><tr><th>Pièce</th><th>Date</th><th>Libellé</th><th class="cj-mt">Contrepartie</th><th class="cj-mt">Montant</th><th class="cj-mt">Cumul</th></tr></thead><tbody>${lignes}</tbody>
+      <tfoot><tr><td colspan="5">Total ${n}</td><td class="cj-mt"><b>${_chfF(cum)}</b></td></tr></tfoot></table></div></div>`);
+  });
+  el.innerHTML=blocs.join('')||`<p class="fin-muted">Aucune écriture en ${a}.</p>`;
+}
+
+// ── États financiers : compte de résultat et bilan simplifié ──
+function _resultatParCompte(a){
+  const o={};_ecrituresAnnee(a).filter(e=>e.type!=='virement').forEach(e=>{const n=_compteDe2(e);o[n]=(o[n]||0)+(+e.montant||0);});
+  return o;
+}
+function _bilan(a){
+  const fin=`${a}-12-31`,jour=_finAnnee(a),actif=[],passif=[];
+  _comptesUtilises().forEach(c=>actif.push([COMPTE_TRESO[c],COMPTES_NOMS[c],_soldeAu(c,jour)]));
+  const cre=cotisations.filter(c=>c.annee<=+a&&c.statut!=='paye'&&c.statut!=='exonere'&&c.facture&&c.facture.date&&c.facture.date<=fin&&_membreDe(c)).reduce((t,c)=>t+(+c.montant||COTIS_MONTANT),0);
+  if(cre)actif.push(['1100','Cotisations facturées non encore payées',cre]);
+  const dettes=finances.notesFrais.filter(n=>n.statut==='approuvee'&&String(n.date||'')<=fin).reduce((t,n)=>t+(+n.montant||0),0);
+  if(dettes)passif.push(['2000','Notes de frais approuvées à rembourser',dettes]);
+  const tA=actif.reduce((t,x)=>t+x[2],0),tD=passif.reduce((t,x)=>t+x[2],0);
+  passif.push(['2900','Capital de l’association (fortune nette)',tA-tD]);
+  return{actif,passif,total:tA,jour};
+}
+function _renderEtats(a){
+  const el=document.getElementById('compta-etats');if(!el)return;
+  const r=_resultatParCompte(a),bud=finances.budgets[a]||{},prev=_resultatParCompte(String(+a-1));
+  const aBud=Object.keys(bud).length>0;
+  const ligne=(n,v)=>`<tr><td><b>${n}</b> ${_e(_libCompte(n))}</td><td class="cj-mt">${_chfF(v)}</td>${aBud?`<td class="cj-mt fin-muted">${bud[n]!=null?_chfF(bud[n]):'—'}</td>`:''}<td class="cj-mt fin-muted">${prev[n]?_chfF(prev[n]):'—'}</td></tr>`;
+  const prods=Object.keys(PLAN_COMPTABLE).filter(n=>n>='3'&&n<'4'&&(r[n]||bud[n]||prev[n])),chs=Object.keys(PLAN_COMPTABLE).filter(n=>n>='4'&&(r[n]||bud[n]||prev[n]));
+  const tot=l=>l.reduce((t,n)=>t+(r[n]||0),0),totB=l=>l.reduce((t,n)=>t+(+bud[n]||0),0),totP=l=>l.reduce((t,n)=>t+(prev[n]||0),0);
+  const tP=tot(prods),tC=tot(chs),b=_bilan(a);
+  const entete=`<tr><th>Compte</th><th class="cj-mt">${a}</th>${aBud?'<th class="cj-mt">Budget</th>':''}<th class="cj-mt">${+a-1}</th></tr>`;
+  el.innerHTML=`<div class="etats-grille">
+    <div class="card"><div class="card-title">Compte de résultat ${a}</div>
+      <div class="table-wrap"><table class="gl-table"><thead>${entete}</thead>
+      <tbody><tr class="gl-sous"><td colspan="${aBud?4:3}">Produits</td></tr>${prods.map(n=>ligne(n,r[n]||0)).join('')||`<tr><td colspan="${aBud?4:3}" class="fin-muted">Aucun produit</td></tr>`}
+      <tr class="gl-total"><td>Total des produits</td><td class="cj-mt">${_chfF(tP)}</td>${aBud?`<td class="cj-mt">${_chfF(totB(prods))}</td>`:''}<td class="cj-mt">${_chfF(totP(prods))}</td></tr>
+      <tr class="gl-sous"><td colspan="${aBud?4:3}">Charges</td></tr>${chs.map(n=>ligne(n,r[n]||0)).join('')||`<tr><td colspan="${aBud?4:3}" class="fin-muted">Aucune charge</td></tr>`}
+      <tr class="gl-total"><td>Total des charges</td><td class="cj-mt">${_chfF(tC)}</td>${aBud?`<td class="cj-mt">${_chfF(totB(chs))}</td>`:''}<td class="cj-mt">${_chfF(totP(chs))}</td></tr></tbody>
+      <tfoot><tr><td>${tP-tC>=0?'Excédent de l’exercice':'Déficit de l’exercice'}</td><td class="cj-mt"><b class="${tP-tC<0?'amount-out':''}">${_signeChf(tP-tC)}</b></td>${aBud?`<td class="cj-mt">${_signeChf(totB(prods)-totB(chs))}</td>`:''}<td class="cj-mt">${_signeChf(totP(prods)-totP(chs))}</td></tr></tfoot></table></div></div>
+    <div class="card"><div class="card-title">Bilan simplifié au ${_dateCourte(b.jour)}</div>
+      <div class="table-wrap"><table class="gl-table"><thead><tr><th>Actif</th><th class="cj-mt">CHF</th></tr></thead><tbody>${b.actif.map(x=>`<tr><td><b>${x[0]}</b> ${_e(x[1])}</td><td class="cj-mt">${_signeChf(x[2])}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total de l’actif</td><td class="cj-mt"><b>${_signeChf(b.total)}</b></td></tr></tfoot></table></div>
+      <div class="table-wrap" style="margin-top:14px"><table class="gl-table"><thead><tr><th>Passif</th><th class="cj-mt">CHF</th></tr></thead><tbody>${b.passif.map(x=>`<tr><td><b>${x[0]}</b> ${_e(x[1])}</td><td class="cj-mt">${_signeChf(x[2])}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total du passif</td><td class="cj-mt"><b>${_signeChf(b.total)}</b></td></tr></tfoot></table></div>
+      <p class="fin-muted" style="font-size:12px;margin:12px 0 0;line-height:1.5">Comptabilité de caisse : les recettes et les dépenses sont comptées le jour du paiement. Les cotisations facturées non payées et les notes de frais à rembourser figurent au bilan pour information.</p>
+    </div></div>`;
+}
+
+// ── Budget : prévu, réalisé, écart ──
+function _renderBudget(a){
+  const el=document.getElementById('compta-budget');if(!el)return;
+  const bud=finances.budgets[a]||{},r=_resultatParCompte(a),verrou=_anneeCloturee(a);
+  const lignes=(debut,finC)=>Object.keys(PLAN_COMPTABLE).filter(n=>n>=debut&&n<finC).map(n=>{
+    const b=bud[n],re=r[n]||0,ec=b!=null&&b!==''?re-(+b):null,pct=b>0?Math.round(re/b*100):null;
+    return`<tr><td><b>${n}</b> ${_e(_libCompte(n))}</td><td class="cj-mt"><input type="number" inputmode="decimal" min="0" step="10" class="bud-in" data-n="${n}" value="${b!=null?b:''}" placeholder="—" aria-label="Budget ${n} ${_e(_libCompte(n))}" ${verrou?'disabled':''}></td><td class="cj-mt">${_chfF(re)}</td><td class="cj-mt ${ec==null?'':(n<'4'?(ec>=0?'amount-in':'amount-out'):(ec<=0?'amount-in':'amount-out'))}">${ec==null?'—':_signeChf(ec)}</td><td class="cj-mt fin-muted">${pct==null?'':pct+' %'}</td></tr>`;}).join('');
+  el.innerHTML=`<div class="card"><div class="card-title" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span>Budget ${a}</span>${verrou?'<span class="fin-badge-cl">'+ic('lock',12)+' Exercice clôturé</span>':`<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-sm" onclick="budgetDepuisAnnee()">Reprendre le réel ${+a-1}</button><button type="button" class="btn btn-primary btn-sm" onclick="saveBudget()">Enregistrer le budget</button></span>`}</div>
+    <p class="fin-muted" style="font-size:13px;margin:0 0 12px">Le budget voté par l’assemblée générale, comparé au réalisé de l’exercice. Il apparaît aussi dans le compte de résultat et les comptes annuels.</p>
+    <div class="table-wrap"><table class="gl-table"><thead><tr><th>Compte</th><th class="cj-mt">Budget</th><th class="cj-mt">Réalisé</th><th class="cj-mt">Écart</th><th class="cj-mt">%</th></tr></thead>
+    <tbody><tr class="gl-sous"><td colspan="5">Produits</td></tr>${lignes('3','4')}<tr class="gl-sous"><td colspan="5">Charges</td></tr>${lignes('4','7')}</tbody></table></div></div>`;
+}
+function saveBudget(){
+  const a=_anneeCompta();if(_anneeCloturee(a))return;
+  const b={};document.querySelectorAll('#compta-budget .bud-in').forEach(i=>{const v=i.value.trim();if(v!==''&&!isNaN(parseFloat(v)))b[i.dataset.n]=Math.round(parseFloat(v)*100)/100;});
+  finances.budgets[a]=b;_journal('budget',`Budget ${a} enregistré (${Object.keys(b).length} comptes)`);_saveFin();renderCompta();showToast(`Budget ${a} enregistré`,'✅','success');
+}
+function budgetDepuisAnnee(){
+  const a=_anneeCompta(),prev=_resultatParCompte(String(+a-1));
+  if(!Object.keys(prev).length){iosAlert(`Aucune écriture en ${+a-1} à reprendre.`);return;}
+  document.querySelectorAll('#compta-budget .bud-in').forEach(i=>{if(prev[i.dataset.n]!=null)i.value=Math.round(prev[i.dataset.n]);});
+  showToast('Montants repris : vérifiez-les puis enregistrez','ℹ️','success');
+}
+
+// ── Exports pour le comptable ──
+function exportComptaCSV(){
+  const a=_anneeCompta();
+  const header=['N° pièce','Date','Compte','Libellé du compte','Description','Recette','Dépense','Banque / caisse','Justificatif','Saisie par','Saisie le','Origine'];
+  const rows=_ecrituresAnnee(a).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.num||'').localeCompare(String(y.num||''))).map(c=>{
+    const n=_compteDe2(c);
+    return[c.num||'',c.date,n||(c.type==='virement'?COMPTE_TRESO[c.vers]:''),n?_libCompte(n):'Virement interne',c.description||'',c.type==='recette'?(+c.montant).toFixed(2):'',c.type==='depense'?(+c.montant).toFixed(2):(c.type==='virement'?(+c.montant).toFixed(2):''),
+      c.type==='virement'?`${COMPTES_NOMS[c.de]} > ${COMPTES_NOMS[c.vers]}`:COMPTES_NOMS[_compteDe(c)],(c.attachments||[]).length?'oui':'non',c.creePar?_nomDe(c.creePar):'',c.creeLe?_dateCourte(c.creeLe):'',c.cotisation?'cotisation':c.noteFrais?'note de frais':c.releve?'relevé bancaire':'saisie'];
+  });
+  downloadCSV(_csv([header,...rows]),`journal_gefais_${a}.csv`);
+}
+function exportGrandLivreCSV(){
+  const a=_anneeCompta(),rows=[['Compte','Libellé du compte','N° pièce','Date','Description','Débit','Crédit','Solde']];
+  const ecr=_ecrituresAnnee(a).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.num||'').localeCompare(String(y.num||'')));
+  _comptesUtilises().forEach(c=>{let s=_soldeAu(c,`${+a-1}-12-31`);rows.push([COMPTE_TRESO[c],COMPTES_NOMS[c],'',`${a}-01-01`,'Solde reporté','','',s.toFixed(2)]);
+    ecr.forEach(e=>{const m=_effet(e,c);if(!m)return;s+=m;rows.push([COMPTE_TRESO[c],COMPTES_NOMS[c],e.num||'',e.date,e.description||'',m>0?m.toFixed(2):'',m<0?(-m).toFixed(2):'',s.toFixed(2)]);});});
+  const par={};ecr.filter(e=>e.type!=='virement').forEach(e=>{const n=_compteDe2(e);(par[n]=par[n]||[]).push(e);});
+  Object.keys(par).sort().forEach(n=>{let s=0;par[n].forEach(e=>{const m=+e.montant||0;s+=m;rows.push([n,_libCompte(n),e.num||'',e.date,e.description||'',n>='4'?m.toFixed(2):'',n<'4'?m.toFixed(2):'',s.toFixed(2)]);});});
+  downloadCSV(_csv(rows),`grand_livre_gefais_${a}.csv`);
+}
+function comptesAnnuels(){
+  if(!window.gefaisComptesPDF||!window.jspdf){iosAlert('Les outils PDF se chargent encore. Réessayez dans quelques secondes.');return;}
+  const a=_anneeCompta(),fin=`${a}-12-31`;
+  const ecr=_ecrituresAnnee(a).slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.num||'').localeCompare(String(y.num||''))).map(e=>({...e,compteN:_compteDe2(e),compteLib:_compteDe2(e)?_libCompte(_compteDe2(e)):'Virement interne',treso:e.type==='virement'?`${COMPTES_NOMS[e.de]} > ${COMPTES_NOMS[e.vers]}`:COMPTES_NOMS[_compteDe(e)]}));
+  const comptes=_comptesUtilises().map(c=>{const o=finances.ouvertures[c],dep=o&&o.date&&o.date.slice(0,4)===a&&o.date>`${a}-01-01`;return{n:COMPTE_TRESO[c],nom:COMPTES_NOMS[c],debut:dep?(+o.montant||0):_soldeAu(c,`${+a-1}-12-31`),labelDebut:dep?'Solde de départ au '+_dateCourte(o.date):'Solde au 1er janvier',fin:_soldeAu(c,fin)};});
+  const co=cotisations.filter(c=>c.annee===+a&&c.statut!=='exonere'&&_membreDe(c)),payees=co.filter(c=>c.statut==='paye');
+  const r=_resultatParCompte(a),b=_bilan(a),rap=_dernierRappro('banque');
+  gefaisComptesPDF({annee:a,ecritures:ecr,comptes,plan:PLAN_COMPTABLE,resultat:r,budget:finances.budgets[a]||{},precedent:_resultatParCompte(String(+a-1)),bilan:b,
+    cloture:finances.clotures[a]?{le:_dateCourte(finances.clotures[a].le),par:_nomDe(finances.clotures[a].par)}:null,
+    rappro:rap&&rap.date>=`${a}-01-01`?{date:_dateCourte(rap.date),solde:rap.soldeBanque,ecart:Math.round((rap.soldeBanque-_soldeAu('banque',rap.date))*100)/100}:null,
+    cotis:{attendues:co.length,payees:payees.length,montantAttendu:co.reduce((t,c)=>t+(+c.montant||COTIS_MONTANT),0),montantPaye:payees.reduce((t,c)=>t+(+c.montant||0),0)},
+    notesFrais:finances.notesFrais.filter(n=>n.statut==='remboursee'&&String(n.rembourseLe||'').startsWith(a+'-')).length
+  }).save(`comptes_gefais_${a}.pdf`);
 }
 
 // ── STATISTIQUES ─────────────────────────────────────────────────
@@ -4772,9 +5185,8 @@ function renderStatistiques(){
   const anneeStats=new Date().getFullYear();
   const cotisPayees=cotisations.filter(c=>c.annee===anneeStats&&c.statut==='paye').length;
   const cotisTotal=cotisations.filter(c=>c.annee===anneeStats).length;
-  const totalIn=compta.filter(c=>c.type==='recette').reduce((s,c)=>s+c.montant,0);
-  const totalOut=compta.filter(c=>c.type==='depense').reduce((s,c)=>s+c.montant,0);
-  const solde=totalIn-totalOut;
+  const {recettes:totalIn,depenses:totalOut}=_totauxAnnee(String(anneeStats));
+  const solde=_soldeTotalAu(_aujourdhui());
 
   // Header sub + KPI
   const sub=document.getElementById('stats-header-sub');
@@ -5119,8 +5531,7 @@ function renderRapport(){
   const suisses=membres.filter(m=>(m.type||'').trim()==='Actif Suisse').length;
   const passifs=membres.filter(m=>(m.type||'').trim()==='Passif').length;
   const autres=membres.filter(m=>!m.type||!['Actif','Actif Suisse','Passif'].includes(m.type)).length;
-  const totalIn=compta.filter(c=>c.type==='recette').reduce((s,c)=>s+c.montant,0);
-  const totalOut=compta.filter(c=>c.type==='depense').reduce((s,c)=>s+c.montant,0);
+  const {recettes:totalIn,depenses:totalOut}=_totauxAnnee(String(annee));
   const cotisPayees=cotisations.filter(c=>c.annee===annee&&c.statut==='paye').length;
   const totalCotis=cotisations.filter(c=>c.annee===annee).length;
   // En attente = impayées avec montant > 0 seulement
@@ -5197,7 +5608,7 @@ function renderRapport(){
       <div class="rapport-kpi-row">
         <div class="rapport-kpi"><div class="rapport-kpi-val" style="color:var(--green);">+${totalIn.toFixed(0)}</div><div class="rapport-kpi-label">Recettes CHF</div></div>
         <div class="rapport-kpi"><div class="rapport-kpi-val" style="color:var(--red);">−${totalOut.toFixed(0)}</div><div class="rapport-kpi-label">Dépenses CHF</div></div>
-        <div class="rapport-kpi"><div class="rapport-kpi-val" style="color:${solde>=0?'var(--green)':'var(--red)'};">${solde>=0?'+':''}${solde.toFixed(0)}</div><div class="rapport-kpi-label">Solde CHF</div></div>
+        <div class="rapport-kpi"><div class="rapport-kpi-val" style="color:${solde>=0?'var(--green)':'var(--red)'};">${solde>=0?'+':''}${solde.toFixed(0)}</div><div class="rapport-kpi-label">Résultat CHF</div></div>
       </div>
     </div>
   `;
@@ -5737,18 +6148,6 @@ function exportMembresCSV() {
   const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `membres_gef_${today}.csv`; a.click();
-}
-
-function exportComptaCSV() {
-  const today = new Date().toISOString().slice(0,10);
-  const header = ['Date','Type','Montant (CHF)','Catégorie','Description','Pièce'];
-  const rows = compta.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(c =>
-    [c.date, c.type, c.montant.toFixed(2), c.categorie||'', c.description||'', c.piece||'']
-  );
-  const csv = _csv([header, ...rows]);
-  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `compta_gef_${today}.csv`; a.click();
 }
 
 async function regenererDepuisFirebase(demandeId, membreId){
@@ -6532,9 +6931,8 @@ function openPresentationMode(){
   const suisses=membres.filter(m=>(m.type||'').trim()==='Actif Suisse').length;
   const passifs=membres.filter(m=>(m.type||'').trim()==='Passif').length;
   const aVenir=events.filter(e=>e.date>=today).length;
-  const totalIn=compta.filter(c=>c.type==='recette').reduce((s,c)=>s+c.montant,0);
-  const totalOut=compta.filter(c=>c.type==='depense').reduce((s,c)=>s+c.montant,0);
-  const solde=totalIn-totalOut;
+  const {recettes:totalIn,depenses:totalOut}=_totauxAnnee(String(new Date().getFullYear()));
+  const solde=_soldeTotalAu(_aujourdhui());
   const cotisPayees=cotisations.filter(c=>c.annee===new Date().getFullYear()&&c.statut==='paye').length;
   const cotisTotal=cotisations.filter(c=>c.annee===new Date().getFullYear()).length;
   const avgPres=events.length>0&&membres.length>0?Math.round(membres.reduce((s,m)=>s+events.filter(e=>presences[m.id+'_'+e.id]).length,0)/(membres.length*events.length)*100):0;

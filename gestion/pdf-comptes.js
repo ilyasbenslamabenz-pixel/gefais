@@ -213,79 +213,123 @@
   // a = {annee, ecritures:[{date,type,categorie,description,montant}], soldeDebut, cotis:{attendues,payees,montantAttendu,montantPaye}}
   window.gefaisComptesPDF = function (a) {
     var k = window.gefaisKit(), doc = k.doc, M = k.M, W = k.W, C = k.C;
-    var rec = a.ecritures.filter(function (e) { return e.type === 'recette'; }), dep = a.ecritures.filter(function (e) { return e.type === 'depense'; });
-    var somme = function (l) { return l.reduce(function (s, e) { return s + (Number(e.montant) || 0); }, 0); };
-    var tR = somme(rec), tD = somme(dep), res = tR - tD, fin = a.soldeDebut + res;
-    function parCat(l) { var o = {}; l.forEach(function (e) { var c = e.categorie || 'Autre'; o[c] = (o[c] || 0) + (Number(e.montant) || 0); }); return Object.keys(o).sort(function (x, y) { return o[y] - o[x]; }).map(function (c) { return [c, o[c]]; }); }
+    var plan = a.plan || {}, r = a.resultat || {}, bud = a.budget || {}, prev = a.precedent || {};
+    var aBud = Object.keys(bud).length > 0;
+    // Montant signé (le tiret court remplace le signe moins, absent des polices)
+    function sm(n) { n = Number(n) || 0; return (n < 0 ? '– ' : '') + montantSuisse(Math.abs(n)); }
+    var prods = Object.keys(plan).filter(function (n) { return n >= '3' && n < '4' && (r[n] || bud[n] || prev[n]); });
+    var chs = Object.keys(plan).filter(function (n) { return n >= '4' && (r[n] || bud[n] || prev[n]); });
+    function tot(l, o) { return l.reduce(function (t, n) { return t + (Number(o[n]) || 0); }, 0); }
+    var tP = tot(prods, r), tC = tot(chs, r), res = tP - tC;
+    var tresoFin = (a.comptes || []).reduce(function (t, c) { return t + c.fin; }, 0);
+    var y;
 
+    function piedPage() { k.pied(); }
+    function titreSection(t) { k.gras(9.5); k.couleur(k.INK); doc.text(t, M, y); y += 2.5; k.trait(y, k.INK, 0.4); y += 6; }
+    function ligne(lib, val, opts) {
+      opts = opts || {};
+      if (opts.gras) k.gras(10); else k.texte(10);
+      k.couleur(opts.gras ? k.INK : k.INK2); doc.text(doc.splitTextToSize(lib, opts.largeur || 120)[0], M + (opts.retrait || 0), y);
+      (opts.gras ? k.gras : k.gras)(10); k.couleur(k.INK);
+      (val || []).forEach(function (v, i) { if (v != null) doc.text(String(v), W - M - (val.length - 1 - i) * 26, y, { align: 'right' }); });
+      y += 3; k.trait(y); y += 5;
+    }
+
+    // ── Page 1 : chiffres clés et compte de résultat
     k.entete();
     k.kicker('Association GE-FAIS · Genève', 45);
     k.titre(26); k.couleur(k.INK); doc.text('Comptes de l’exercice ' + a.annee, M - 0.4, 58);
-    k.texte(10); k.couleur(k.MUTED); doc.text('Du 1er janvier au 31 décembre ' + a.annee + ' · montants en francs suisses', M, 65);
-
-    // Chiffres clés
-    var y = 74, bw = (C - 3 * 4) / 4;
-    [['Recettes', tR], ['Dépenses', tD], ['Résultat', res], ['Solde au 31.12', fin]].forEach(function (b, i) {
+    k.texte(10); k.couleur(k.MUTED); doc.text('Du 1er janvier au 31 décembre ' + a.annee + ' · francs suisses · comptabilité de caisse', M, 65);
+    k.gras(9); k.couleur(a.cloture ? k.INK : k.RED);
+    doc.text(a.cloture ? 'Exercice clôturé le ' + a.cloture.le + ' par ' + a.cloture.par : 'Version provisoire : exercice non clôturé', M, 71);
+    y = 78; var bw = (C - 3 * 4) / 4;
+    [['Produits', tP], ['Charges', tC], ['Résultat', res], ['Trésorerie au 31.12', tresoFin]].forEach(function (b, i) {
       var x = M + i * (bw + 4);
       doc.setFillColor(k.PAPER[0], k.PAPER[1], k.PAPER[2]); doc.roundedRect(x, y, bw, 19, 1, 1, 'F');
       k.texte(8.5); k.couleur(k.MUTED); doc.text(b[0], x + 4, y + 6.5);
-      k.titre(13); k.couleur(b[1] < 0 ? k.RED : k.INK); doc.text((b[1] < 0 ? '−' : '') + montantSuisse(Math.abs(b[1])), x + 4, y + 14);
+      k.titre(13); k.couleur(b[1] < 0 ? k.RED : k.INK); doc.text(sm(b[1]), x + 4, y + 14);
     });
-    y += 27;
-
-    function tableau(titreTxt, lignes, total) {
-      k.gras(9); k.couleur(k.INK); doc.text(titreTxt, M, y); y += 2.5; k.trait(y, k.INK, 0.4); y += 6;
-      if (!lignes.length) { k.texte(10); k.couleur(k.MUTED); doc.text('Aucune écriture', M, y); y += 6; }
-      lignes.forEach(function (l) { k.texte(10); k.couleur(k.INK2); doc.text(l[0], M, y); k.gras(10); k.couleur(k.INK); doc.text(montantSuisse(l[1]), W - M, y, { align: 'right' }); y += 3; k.trait(y); y += 5; });
-      k.gras(10.5); k.couleur(k.INK); doc.text('Total', M, y); doc.text(montantSuisse(total), W - M, y, { align: 'right' }); y += 10;
+    y += 29;
+    titreSection('Compte de résultat');
+    var cols = aBud ? [String(a.annee), 'Budget', String(a.annee - 1)] : [String(a.annee), String(a.annee - 1)];
+    k.texte(8); k.couleur(k.MUTED); cols.forEach(function (c, i) { doc.text(c, W - M - (cols.length - 1 - i) * 26, y - 1.5, { align: 'right' }); }); y += 4;
+    function lignesCompte(l) {
+      l.forEach(function (n) { ligne(n + '  ' + (plan[n] || ''), aBud ? [montantSuisse(r[n] || 0), bud[n] != null ? montantSuisse(bud[n]) : '–', prev[n] ? montantSuisse(prev[n]) : '–'] : [montantSuisse(r[n] || 0), prev[n] ? montantSuisse(prev[n]) : '–'], { retrait: 2 }); });
     }
-    tableau('Recettes par catégorie', parCat(rec), tR);
-    tableau('Dépenses par catégorie', parCat(dep), tD);
+    k.gras(9); k.couleur(k.MUTED); doc.text('Produits', M, y); y += 5;
+    if (!prods.length) { k.texte(9.5); k.couleur(k.MUTED); doc.text('Aucun produit', M + 2, y); y += 6; }
+    lignesCompte(prods);
+    ligne('Total des produits', aBud ? [montantSuisse(tP), montantSuisse(tot(prods, bud)), montantSuisse(tot(prods, prev))] : [montantSuisse(tP), montantSuisse(tot(prods, prev))], { gras: true });
+    y += 2; k.gras(9); k.couleur(k.MUTED); doc.text('Charges', M, y); y += 5;
+    if (!chs.length) { k.texte(9.5); k.couleur(k.MUTED); doc.text('Aucune charge', M + 2, y); y += 6; }
+    lignesCompte(chs);
+    ligne('Total des charges', aBud ? [montantSuisse(tC), montantSuisse(tot(chs, bud)), montantSuisse(tot(chs, prev))] : [montantSuisse(tC), montantSuisse(tot(chs, prev))], { gras: true });
+    y += 1; k.trait(y - 4, k.INK, 0.5);
+    ligne(res >= 0 ? 'Excédent de l’exercice' : 'Déficit de l’exercice', aBud ? [sm(res), sm(tot(prods, bud) - tot(chs, bud)), sm(tot(prods, prev) - tot(chs, prev))] : [sm(res), sm(tot(prods, prev) - tot(chs, prev))], { gras: true });
+    piedPage();
 
-    // Soldes et cotisations
-    k.gras(9); k.couleur(k.INK); doc.text('Trésorerie et cotisations', M, y); y += 2.5; k.trait(y, k.INK, 0.4); y += 6;
-    [['Solde au 1er janvier ' + a.annee, montantSuisse(a.soldeDebut)], ['Résultat de l’exercice', (res < 0 ? '−' : '+') + montantSuisse(Math.abs(res))], ['Solde au 31 décembre ' + a.annee, montantSuisse(fin)],
-     ['Cotisations ' + a.annee + ' payées', a.cotis.payees + ' sur ' + a.cotis.attendues + ' · CHF ' + montantSuisse(a.cotis.montantPaye) + ' sur ' + montantSuisse(a.cotis.montantAttendu)]].forEach(function (l) {
-      k.texte(10); k.couleur(k.INK2); doc.text(l[0], M, y); k.gras(10); k.couleur(k.INK); doc.text(l[1], W - M, y, { align: 'right' }); y += 3; k.trait(y); y += 5;
+    // ── Page 2 : bilan, trésorerie, contrôles, signatures
+    doc.addPage(); y = 26;
+    k.titre(17); k.couleur(k.INK); doc.text('Bilan simplifié au 31 décembre ' + a.annee, M, y); y += 10;
+    var b = a.bilan || { actif: [], passif: [], total: 0 };
+    titreSection('Actif');
+    b.actif.forEach(function (x) { ligne(x[0] + '  ' + x[1], [sm(x[2])]); });
+    ligne('Total de l’actif', [sm(b.total)], { gras: true });
+    y += 3; titreSection('Passif');
+    b.passif.forEach(function (x) { ligne(x[0] + '  ' + x[1], [sm(x[2])]); });
+    ligne('Total du passif', [sm(b.total)], { gras: true });
+    y += 3; titreSection('Trésorerie');
+    (a.comptes || []).forEach(function (c) {
+      ligne(c.n + '  ' + c.nom + ' · ' + c.labelDebut.toLowerCase(), [sm(c.debut)]);
+      ligne(c.n + '  ' + c.nom + ' · solde au 31 décembre', [sm(c.fin)], { gras: true });
     });
-
-    // Signatures
+    y += 3; titreSection('Informations et contrôles');
+    var infos = [['Cotisations ' + a.annee, a.cotis.payees + ' payées sur ' + a.cotis.attendues + ' · CHF ' + montantSuisse(a.cotis.montantPaye) + ' sur ' + montantSuisse(a.cotis.montantAttendu)],
+      ['Notes de frais remboursées', String(a.notesFrais || 0)],
+      ['Pièces comptables', String((a.ecritures || []).length) + ' (journal en annexe)'],
+      ['Contrôle du solde bancaire', a.rappro ? ('le ' + a.rappro.date + ' : ' + (Math.abs(a.rappro.ecart) < 0.005 ? 'identique au relevé' : 'écart de ' + sm(a.rappro.ecart))) : 'non effectué']];
+    infos.forEach(function (l) { k.texte(10); k.couleur(k.INK2); doc.text(l[0], M, y); k.gras(10); k.couleur(k.INK); doc.text(l[1], W - M, y, { align: 'right' }); y += 3; k.trait(y); y += 5; });
+    k.texte(8.5); k.couleur(k.MUTED);
+    var note = doc.splitTextToSize('Comptabilité de caisse : recettes et dépenses comptées à la date du paiement. Les cotisations facturées non payées et les notes de frais approuvées non remboursées figurent au bilan pour information.', C);
+    doc.text(note, M, y + 1); y += note.length * 4 + 4;
     y = Math.max(y + 6, 236);
-    if (y > 248) { k.pied(); doc.addPage(); y = 30; }
+    if (y > 250) { piedPage(); doc.addPage(); y = 30; }
     var sw = (C - 2 * 8) / 3;
-    [['Établi par', ASSO.compta + ', comptabilité'], ['Vérifié par', 'Vérificateur·rice des comptes'], ['Vérifié par', 'Vérificateur·rice des comptes']].forEach(function (s, i) {
+    [['Établi par', ASSO.compta + ', comptabilité'], ['Vérifié par', 'Vérificateur·rice des comptes'], ['Vérifié par', 'Vérificateur·rice des comptes']].forEach(function (s2, i) {
       var x = M + i * (sw + 8);
-      k.texte(8.5); k.couleur(k.MUTED); doc.text(s[0], x, y);
+      k.texte(8.5); k.couleur(k.MUTED); doc.text(s2[0], x, y);
       doc.setDrawColor(k.INK[0], k.INK[1], k.INK[2]); doc.setLineWidth(0.3); doc.line(x, y + 18, x + sw, y + 18);
-      k.gras(9); k.couleur(k.INK); doc.text(doc.splitTextToSize(s[1], sw)[0], x, y + 23);
+      k.gras(9); k.couleur(k.INK); doc.text(doc.splitTextToSize(s2[1], sw)[0], x, y + 23);
       k.texte(8); k.couleur(k.MUTED); doc.text('Date et signature', x, y + 27);
     });
-    k.pied();
+    piedPage();
 
-    // Annexe : détail des écritures
-    doc.addPage(); y = 24; var page = 2;
+    // ── Annexe : journal des pièces
+    doc.addPage(); y = 24;
     function entete() {
-      k.titre(15); k.couleur(k.INK); doc.text('Détail des écritures ' + a.annee, M, y); y += 8;
-      k.texte(8.5); k.couleur(k.MUTED);
-      doc.text('Date', M, y); doc.text('Description', M + 22, y); doc.text('Catégorie', M + 112, y); doc.text('Recette', M + 150, y, { align: 'right' }); doc.text('Dépense', W - M, y, { align: 'right' });
-      y += 2.5; k.trait(y, k.INK, 0.4); y += 5.5;
+      k.titre(15); k.couleur(k.INK); doc.text('Journal des pièces ' + a.annee, M, y); y += 8;
+      k.texte(8); k.couleur(k.MUTED);
+      doc.text('Pièce', M, y); doc.text('Date', M + 18, y); doc.text('Compte', M + 37, y); doc.text('Description', M + 52, y); doc.text('Banque / caisse', M + 116, y);
+      doc.text('Recette', M + 151, y, { align: 'right' }); doc.text('Dépense', W - M, y, { align: 'right' });
+      y += 2.5; k.trait(y, k.INK, 0.4); y += 5.2;
     }
     entete();
-    var tri = a.ecritures.slice().sort(function (p, q) { return String(p.date).localeCompare(String(q.date)); });
-    if (!tri.length) { k.texte(10); k.couleur(k.MUTED); doc.text('Aucune écriture pour cet exercice.', M, y); }
+    var tri = a.ecritures || [], tR = 0, tD = 0;
+    if (!tri.length) { k.texte(10); k.couleur(k.MUTED); doc.text('Aucune pièce pour cet exercice.', M, y); }
     tri.forEach(function (e) {
-      if (y > 272) { k.pied(); doc.addPage(); page++; y = 24; entete(); }
-      var dt = e.date ? new Date(e.date + 'T12:00:00').toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
-      k.texte(9); k.couleur(k.INK2); doc.text(dt, M, y);
-      doc.text(doc.splitTextToSize(String(e.description || ''), 86)[0], M + 22, y);
-      doc.text(doc.splitTextToSize(String(e.categorie || ''), 34)[0], M + 112, y);
-      k.gras(9); k.couleur(k.INK);
-      if (e.type === 'recette') doc.text(montantSuisse(e.montant), M + 150, y, { align: 'right' });
-      else doc.text(montantSuisse(e.montant), W - M, y, { align: 'right' });
-      y += 2.5; k.trait(y); y += 4.8;
+      if (y > 272) { piedPage(); doc.addPage(); y = 24; entete(); }
+      var dt = e.date ? new Date(e.date + 'T12:00:00').toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
+      k.texte(8.5); k.couleur(k.INK2);
+      doc.text(String(e.num || ''), M, y); doc.text(dt, M + 18, y); doc.text(String(e.compteN || 'virem.'), M + 37, y);
+      doc.text(doc.splitTextToSize(String(e.description || ''), 62)[0], M + 52, y);
+      doc.text(doc.splitTextToSize(String(e.treso || ''), 33)[0], M + 116, y);
+      k.gras(8.5); k.couleur(e.type === 'virement' ? k.MUTED : k.INK);
+      if (e.type === 'recette') { doc.text(montantSuisse(e.montant), M + 151, y, { align: 'right' }); tR += Number(e.montant) || 0; }
+      else { doc.text(montantSuisse(e.montant), W - M, y, { align: 'right' }); if (e.type === 'depense') tD += Number(e.montant) || 0; }
+      y += 2.4; k.trait(y); y += 4.6;
     });
-    if (tri.length) { k.gras(9.5); k.couleur(k.INK); doc.text('Totaux', M, y + 1); doc.text(montantSuisse(tR), M + 150, y + 1, { align: 'right' }); doc.text(montantSuisse(tD), W - M, y + 1, { align: 'right' }); }
-    k.pied();
+    if (tri.length) { k.gras(9); k.couleur(k.INK); doc.text('Totaux (hors virements internes)', M, y + 1); doc.text(montantSuisse(tR), M + 151, y + 1, { align: 'right' }); doc.text(montantSuisse(tD), W - M, y + 1, { align: 'right' }); }
+    piedPage();
     return doc;
   };
 })();
