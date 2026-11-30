@@ -1531,6 +1531,11 @@ body.menu-ouvert{overflow:hidden}
 #app .bottom-nav-item.active{color:#141414!important}
 #app .bottom-nav-item.active svg{stroke:#141414!important}
 #app .bottom-nav-item.active::after{background:var(--red)!important;width:18px!important;height:2px!important;bottom:5px!important}
+#app .bottom-nav-item{padding-left:2px!important;padding-right:2px!important;min-width:0}
+#app .bottom-nav-item span{white-space:nowrap}
+#app .bnav-pastille{position:absolute;top:6px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:800 10.5px/17px 'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+#app .bnav-pastille[hidden]{display:none}
+[data-theme=sombre] #app .bnav-pastille{box-shadow:0 0 0 2px #141414}
 [data-theme=sombre] #app .bottom-nav{background:#141414!important;border-top-color:rgba(243,241,236,.12)!important}
 [data-theme=sombre] #app .bottom-nav-item{color:rgba(243,241,236,.55)!important}
 [data-theme=sombre] #app .bottom-nav-item.active,[data-theme=sombre] #app .bottom-nav-item.active svg{color:#f3f1ec!important;stroke:#f3f1ec!important}
@@ -1759,6 +1764,9 @@ body.menu-ouvert{overflow:hidden}
     </div>
     <div class="bottom-nav-item" id="bnav-evenements" onclick="navTo('evenements','Événements')">
       <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Agenda</span>
+    </div>
+    <div class="bottom-nav-item" id="bnav-demandes" onclick="navTo('demandes','Adhésions')">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span>Adhésions</span><b class="bnav-pastille" id="bnav-demandes-badge" hidden></b>
     </div>
     <div class="bottom-nav-item" id="bnav-cotisations" onclick="navTo('cotisations','Cotisations')">
       <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>Cotisations</span>
@@ -5972,6 +5980,7 @@ async function renderDemandes(){
   const attente=_demandesData.filter(d=>d.statut==='en_attente'||d.statut==='signatures_en_cours');
   const badge=document.getElementById('demandes-badge');
   if(badge){if(attente.length>0){badge.textContent=attente.length;badge.style.display='inline';}else{badge.style.display='none';}}
+  _majPastilleBas(attente.length);
   if(sub)sub.textContent=`${attente.length} en attente · ${_demandesData.filter(d=>d.statut==='validee'||d.statut==='validée').length} validées`;
 
   const filtered=_demandesData.filter(d=>{
@@ -6265,12 +6274,14 @@ function _genererPDFValidation(d,sigPres,sigVp,validated=true,opts={}){
 }
 
 // Charger les demandes au démarrage si connecté
+function _majPastilleBas(n){const b=document.getElementById('bnav-demandes-badge');if(!b)return;b.hidden=!(n>0);b.textContent=n>9?'9+':String(n||'');const it=document.getElementById('bnav-demandes');if(it)it.setAttribute('aria-label',n>0?`Adhésions, ${n} en attente`:'Adhésions');}
 function _loadDemandesBadge(){
   if(!db)return;
   db.collection('gef_demandes').where('statut','==','en_attente').get().then(snap=>{
     const n=snap.size;const badge=document.getElementById('demandes-badge');
     _demandesEnAttente=n;if(document.getElementById('page-dashboard')?.classList.contains('active'))renderDashboard();
     if(badge){if(n>0){badge.textContent=n;badge.style.display='inline';}else{badge.style.display='none';}}
+    _majPastilleBas(n);
   }).catch(()=>{});
 }
 
