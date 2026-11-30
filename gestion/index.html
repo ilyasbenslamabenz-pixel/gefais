@@ -1597,6 +1597,11 @@ td.cj-mt{font-weight:600}
   .bud-in{width:84px!important}
   .compta-filtres select,.compta-filtres .btn{flex:1 1 45%}
 }
+.attente-indic{position:fixed;z-index:39;left:calc(var(--sidebar,240px) + 16px);bottom:16px;background:#141414;color:#f3f1ec;font-size:12.5px;font-weight:600;padding:8px 12px;border-radius:3px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.attente-indic[hidden]{display:none}
+@media(max-width:768px){.attente-indic{left:12px;right:12px;bottom:calc(var(--bottom-bar,68px) + 10px + env(safe-area-inset-bottom,0px));text-align:center}}
+.copies-liste{display:flex;flex-direction:column;max-height:46vh;overflow:auto;border-top:1px solid var(--border)}
+.copie-ligne{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
 </style>
 <style id="harmonie-site">
 /* ── Harmonisation avec le site public : barre du haut, menu, barre du bas ── */
@@ -1773,6 +1778,7 @@ body.menu-ouvert{overflow:hidden}
     <span id="offline-banner-msg" style="flex:1;">Données non chargées.</span>
     <button type="button" id="offline-banner-btn" onclick="syncNow()" style="background:var(--card);border:1px solid var(--border2);color:var(--text);padding:7px 14px;border-radius:3px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;">Réessayer</button>
   </div>
+  <div id="attente-indic" class="attente-indic" role="status" hidden onclick="_envoyerAttente()"></div>
   <!-- WIDGET STATUT SAUVEGARDE -->
   <div id="save-status"><span id="save-status-icon"></span><span id="save-status-text"></span></div>
 
@@ -1846,6 +1852,7 @@ body.menu-ouvert{overflow:hidden}
           <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg> Recherche
         </button>
         <button type="button" id="theme-toggle-sidebar" onclick="toggleTheme()" style="background:none;border:1px solid var(--border);color:var(--text3);cursor:pointer;padding:5px 8px;border-radius:8px;font-size:13px;transition:0.15s;" title="Thème">🌙</button>
+        <button type="button" onclick="ouvrirCopies()" title="Copies de sécurité">Copies de sécurité</button>
         <button type="button" onclick="openPresentationMode()" style="background:none;border:1px solid var(--border);color:var(--text3);cursor:pointer;padding:5px 8px;border-radius:8px;font-size:11px;transition:0.15s;" title="Mode présentation">Présentation AG</button>
       </div>
       <button type="button" class="btn-logout" onclick="logout()">Déconnexion</button>
@@ -2682,6 +2689,19 @@ body.menu-ouvert{overflow:hidden}
 </div>
 
 <!-- MODAL RELEVÉ BANCAIRE -->
+<!-- MODAL COPIES DE SÉCURITÉ -->
+<div class="modal-overlay" id="modal-copies">
+  <div class="modal">
+    <h3>Copies de sécurité</h3>
+    <p class="fin-aide">Une copie complète des données est faite automatiquement chaque jour et gardée 30 jours. Restaurer une copie remet les données dans leur état de ce jour-là (une copie de l'état actuel est faite juste avant).</p>
+    <div id="copies-liste" class="copies-liste"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="telechargerCopie()">Télécharger une copie (fichier)</button>
+      <label class="btn btn-secondary btn-sm" style="cursor:pointer;">Importer une copie<input type="file" accept=".json,application/json" style="display:none;" onchange="importerCopie(this)"></label>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('modal-copies')">Fermer</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-releve">
   <div class="modal">
     <h3>Relevé bancaire</h3>
@@ -3175,13 +3195,13 @@ function _allegerMembres(list){
 function save(key,value){
   _neutre(value);
   if(key==='gef_membres')_allegerMembres(value);
+  if(_VARS[key]&&_VARS[key][0]()!==value)_VARS[key][1](value);
   const localOk=lsSet(key,value);
   _lastSave[key]=Date.now();
-  _showSaveStatus('saving','Sauvegarde…');
   const size=_jsonBytes({value});
   if(size>FIRESTORE_MAX_BYTES){
-    _showSaveStatus('error','Non synchronisé');
-    iosAlert(`Les données « ${_SAVE_LABELS[key]||key} » pèsent ${(size/1048576).toFixed(1)} Mo, au-delà de la limite de 1 Mo de la base en ligne. Elles sont ${localOk?'enregistrées uniquement sur cet appareil':'impossibles à enregistrer'}. Retirez des fichiers joints volumineux pour réactiver la synchronisation.`,'Synchronisation impossible','⚠️');
+    _showSaveStatus('error','Non enregistré');
+    iosAlert(`Les données « ${_SAVE_LABELS[key]||key} » pèsent ${(size/1048576).toFixed(1)} Mo, au-delà de la limite de 1 Mo de la base en ligne. Elles sont ${localOk?'enregistrées uniquement sur cet appareil':'impossibles à enregistrer'}. Retirez des fichiers joints volumineux pour réactiver la synchronisation.`,'Données trop volumineuses','⚠️');
     return;
   }
   if(!db){_showSaveStatus(localOk?'saved':'error',localOk?'Sauvé sur cet appareil':'Échec de la sauvegarde');return;}
@@ -3190,21 +3210,260 @@ function save(key,value){
     iosAlert('Les données en ligne ne sont pas encore chargées. Pour ne pas écraser les vraies données, cette modification n\'est pas envoyée. Touchez « Réessayer » dans le bandeau, puis refaites la modification.','Modification non enregistrée','⚠️');
     return;
   }
-  const onFail=e=>{
-    console.warn('Firebase save error:',e);
-    _showSaveStatus('error','Non synchronisé');
-    showToast('La sauvegarde en ligne a échoué : les données sont seulement sur cet appareil','⚠️','warn');
-  };
-  try{
-    db.collection('gef_data').doc(key).set({value:value,majPar:_authUser?_authUser.email:null,majLe:new Date().toISOString()}).then(()=>{
-      _showSaveStatus('saved','Sauvegardé');
-      if(key==='gef_events')_publierAgenda();
-      const p=document.querySelector('.page.active')?.id?.replace('page-','');
-      const map={dashboard:renderDashboard,membres:renderMembres,presences:renderPresences,evenements:renderEvents,cotisations:renderCotisations,compta:renderCompta,statistiques:renderStatistiques,messagerie:renderMessagerie,documents:renderDocuments,rapport:renderRapport,dons:renderDons,demandes:renderDemandes};
-      map[p]?.();
-    }).catch(onFail);
-  }catch(e){onFail(e);}
+  // La version de départ est gardée sur l'appareil : si l'enregistrement n'aboutit pas avant
+  // la fermeture, la modification sera fusionnée avec la version en ligne au prochain lancement.
+  if(!_attente.has(key)){
+    try{localStorage.setItem('gef_base_'+key,JSON.stringify({rev:_rev[key]||0,val:_base[key]}));}catch(e){}
+    _attente.add(key);_sauverAttente();
+  }
+  _majBandeauAttente();
+  _showSaveStatus('saving','Enregistrement…');
+  if(_enCours[key])_aRefaire.add(key);else _planifierEcriture(key);
 }
+// ── FIABILITÉ DES DONNÉES ──────────────────────────────────────────
+// Chaque document en ligne porte un numéro de version (rev). Une écriture se fait dans une
+// transaction : si quelqu'un d'autre a enregistré entre-temps, ses modifications et les nôtres
+// sont fusionnées élément par élément (fusion à trois voies), au lieu d'écraser l'une par l'autre.
+// Une écriture qui échoue reste en attente, sur l'appareil, et repart toute seule (même après
+// fermeture de l'application). Une copie complète est gardée chaque jour pendant 30 jours.
+const _VARS={
+  gef_membres:[()=>membres,v=>{membres=v;}],gef_events:[()=>events,v=>{events=v;}],gef_presences:[()=>presences,v=>{presences=v;}],
+  gef_compta:[()=>compta,v=>{compta=v;}],gef_cotisations:[()=>cotisations,v=>{cotisations=v;}],gef_finances:[()=>finances,v=>{finances=_finNorm(v);}],
+  gef_event_types:[()=>eventTypes,v=>{eventTypes=v;}],gef_email_historique:[()=>emailHistorique,v=>{emailHistorique=v;}],
+  gef_documents:[()=>documents_list,v=>{documents_list=v;}],gef_event_subpages:[()=>event_subpages,v=>{event_subpages=v;}],
+  gef_don_data:[()=>_donData,v=>{Object.keys(_donData).forEach(k=>delete _donData[k]);Object.assign(_donData,v||{});}]
+};
+const _base={},_rev={},_attente=new Set(),_enCours={},_aRefaire=new Set(),_minuteries={},_essais={},_remplacer=new Set();
+function _clone(v){return v===undefined?undefined:JSON.parse(JSON.stringify(v));}
+function _egal(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function _memoriserBase(key,val,rev){_base[key]=_clone(val);_rev[key]=typeof rev==='number'?rev:0;}
+function _sauverAttente(){try{localStorage.setItem('gef_attente',JSON.stringify([..._attente]));}catch(e){}}
+function _lireAttente(){try{return JSON.parse(localStorage.getItem('gef_attente')||'[]');}catch(e){return[];}}
+
+// ── Fusion à trois voies : base (dernière version commune), local (nos modifications), distant (version en ligne)
+function _identite(key,x){
+  if(x&&typeof x==='object'){
+    if(key==='gef_cotisations'&&x.membreId!=null)return'c'+x.membreId+'_'+x.annee;
+    if(x.id!=null)return'i'+x.id;
+    if(x.le&&x.action)return'j'+x.le+x.action;
+    if(x.le&&x.compte)return'r'+x.le+x.compte;
+  }
+  return's'+JSON.stringify(x);
+}
+function _fusionObjet(key,b,l,d){
+  if(_egal(l,b))return _clone(d);
+  if(_egal(d,b)||_egal(l,d))return _clone(l);
+  const tousObjets=[b,l,d].every(x=>x&&typeof x==='object'&&!Array.isArray(x));
+  if(tousObjets){
+    const r={},cles=new Set([...Object.keys(d),...Object.keys(l)]);
+    cles.forEach(k=>{
+      const inB=k in b,inL=k in l,inD=k in d;
+      if(inL&&inD)r[k]=_fusionValeur(key,inB?b[k]:undefined,l[k],d[k]);
+      else if(inL&&!inD){if(!inB||!_egal(l[k],b[k]))r[k]=_clone(l[k]);}          // ajouté chez nous, ou supprimé ailleurs mais modifié chez nous
+      else if(!inL&&inD){if(!inB||!_egal(d[k],b[k]))r[k]=_clone(d[k]);}          // ajouté ailleurs, ou supprimé chez nous mais modifié ailleurs
+    });
+    return r;
+  }
+  if(Array.isArray(b)&&Array.isArray(l)&&Array.isArray(d))return _fusionListe(key,b,l,d);
+  return _clone(l); // valeurs simples modifiées des deux côtés : la nôtre l'emporte
+}
+function _fusionValeur(key,b,l,d){
+  if(b===undefined){if(_egal(l,d))return _clone(l);
+    if(l&&d&&typeof l==='object'&&typeof d==='object'&&!Array.isArray(l)&&!Array.isArray(d))return Object.assign({},_clone(d),_clone(l));
+    return _clone(l);}
+  return _fusionObjet(key,b,l,d);
+}
+function _fusionListe(key,b,l,d){
+  const idf=x=>_identite(key,x),mB=new Map(b.map(x=>[idf(x),x])),mL=new Map(l.map(x=>[idf(x),x])),mD=new Map(d.map(x=>[idf(x),x]));
+  const res=[];
+  // Même numéro ajouté des deux côtés, contenus différents : ce sont deux éléments distincts
+  const collisions=new Set();
+  d.forEach(x=>{const k=idf(x);if(k[0]==='i'&&mL.has(k)&&!mB.has(k)&&!_egal(mL.get(k),x))collisions.add(k);});
+  d.forEach(x=>{const k=idf(x);
+    if(collisions.has(k))res.push(_clone(x));
+    else if(mL.has(k))res.push(mB.has(k)?_fusionObjet(key,mB.get(k),mL.get(k),x):_fusionValeur(key,undefined,mL.get(k),x));
+    else if(mB.has(k)){if(!_egal(x,mB.get(k)))res.push(_clone(x));}   // supprimé chez nous : on garde seulement si modifié ailleurs
+    else res.push(_clone(x));                                          // ajouté ailleurs
+  });
+  // Ajouts locaux absents en ligne (ou supprimés ailleurs mais modifiés chez nous)
+  const ajouts=l.filter(x=>{const k=idf(x);return collisions.has(k)||(!mD.has(k)&&(!mB.has(k)||!_egal(x,mB.get(k))));}).map(_clone);
+  // Deux ajouts simultanés avec le même numéro : le nôtre reçoit un nouveau numéro
+  const ids=new Set(res.map(x=>x&&x.id).filter(v=>v!=null));
+  ajouts.forEach(x=>{
+    if(x&&typeof x==='object'&&x.id!=null&&typeof x.id==='number'&&ids.has(x.id)){x.id=Math.max(0,...[...ids].filter(n=>typeof n==='number'))+1;}
+    if(x&&x.id!=null)ids.add(x.id);
+    if(key==='gef_compta'&&x&&x.num&&res.some(y=>y.num===x.num)){const a=String(x.num).slice(0,4),n=[...res,...ajouts].map(y=>String(y.num||'')).filter(s=>s.startsWith(a+'-')).map(s=>parseInt(s.split('-')[1])||0);x.num=`${a}-${String(Math.max(0,...n)+1).padStart(3,'0')}`;}
+    res.push(x);
+  });
+  return res;
+}
+function _fusion(key,base,local,distant){
+  if(base===undefined||base===null)return _fusionValeur(key,undefined,local,distant);
+  return _fusionObjet(key,base,local,distant);
+}
+
+// ── Écriture : transaction, fusion si besoin, nouvelle tentative en cas d'échec
+function _planifierEcriture(key,delai){
+  clearTimeout(_minuteries[key]);
+  _minuteries[key]=setTimeout(()=>_ecrire(key),delai==null?250:delai);
+}
+const _PAUSES_ECRITURE=[3,10,30,60,120,300];
+function _rafraichirPage(){
+  const p=document.querySelector('.page.active')?.id?.replace('page-','');
+  const map={dashboard:renderDashboard,membres:renderMembres,presences:renderPresences,evenements:renderEvents,cotisations:renderCotisations,compta:renderCompta,statistiques:renderStatistiques,messagerie:renderMessagerie,documents:renderDocuments,rapport:renderRapport,dons:renderDons,demandes:renderDemandes};
+  try{map[p]?.();}catch(e){console.warn(e);}
+}
+async function _ecrire(key){
+  if(!db||!_donneesChargees||!_attente.has(key))return;
+  if(_enCours[key]){_aRefaire.add(key);return;}
+  _enCours[key]=true;
+  const [lire,ecrireVar]=_VARS[key]||[()=>lsGet(key,null),()=>{}];
+  const remplacer=_remplacer.has(key);
+  _showSaveStatus('saving','Enregistrement…');
+  let depart;
+  try{
+    const res=await db.runTransaction(async t=>{
+      const ref=db.collection('gef_data').doc(key),doc=await t.get(ref);
+      const srv=doc.exists?doc.data():null,srvVal=srv?_neutre(srv.value):undefined,srvRev=srv&&typeof srv.rev==='number'?srv.rev:0;
+      depart=_clone(lire());
+      let val=depart,fusion=false;
+      if(!remplacer&&srv&&!_egal(srvVal,_base[key])&&!_egal(srvVal,depart)){val=_fusion(key,_base[key],depart,srvVal);fusion=!_egal(val,depart);}
+      if(_jsonBytes({value:val})>FIRESTORE_MAX_BYTES)throw Object.assign(new Error('Document trop volumineux'),{code:'trop-gros'});
+      t.set(ref,{value:val,majPar:_authUser?_authUser.email:null,majLe:new Date().toISOString(),rev:srvRev+1});
+      return{val,rev:srvRev+1,fusion};
+    });
+    if(res.fusion){
+      // Modifications faites pendant l'enregistrement : on les garde par-dessus la version fusionnée
+      const maintenant=lire();
+      ecrireVar(_egal(maintenant,depart)?res.val:_fusion(key,depart,maintenant,res.val));
+      lsSet(key,lire());
+    }
+    _memoriserBase(key,res.val,res.rev);
+    _remplacer.delete(key);_essais[key]=0;
+    if(!_aRefaire.has(key)&&_egal(lire(),res.val)){_attente.delete(key);try{localStorage.removeItem('gef_base_'+key);}catch(e){}_sauverAttente();}
+    else _aRefaire.add(key);
+    _showSaveStatus('saved',_attente.size?'Enregistrement…':'Enregistré');
+    if(res.fusion){showToast('Modifications d’un autre membre du comité intégrées','🔄','success');_rafraichirPage();}
+    if(key==='gef_events')_publierAgenda();
+    _majBandeauAttente();
+  }catch(e){
+    console.warn('Enregistrement impossible ('+key+') :',e);
+    if(e&&e.code==='trop-gros'){
+      _showSaveStatus('error','Non enregistré');
+      iosAlert(`Les données « ${_SAVE_LABELS[key]||key} » dépassent la limite de 1 Mo de la base en ligne. Elles restent sur cet appareil. Retirez des fichiers joints volumineux pour pouvoir les enregistrer.`,'Données trop volumineuses','⚠️');
+    }else{
+      const n=_essais[key]=(_essais[key]||0)+1,pause=_PAUSES_ECRITURE[Math.min(n-1,_PAUSES_ECRITURE.length-1)];
+      _showSaveStatus('error','Pas encore enregistré · nouvel essai');
+      if(n===1)showToast('Connexion difficile : la modification est gardée sur cet appareil et sera enregistrée dès que possible','⚠️','warn');
+      _planifierEcriture(key,pause*1000);
+    }
+    _majBandeauAttente();
+  }finally{
+    _enCours[key]=false;
+    if(_aRefaire.has(key)){_aRefaire.delete(key);if(_attente.has(key))_planifierEcriture(key,50);}
+  }
+}
+function _envoyerAttente(){[..._attente].forEach(k=>{_essais[k]=0;_planifierEcriture(k,50);});}
+function _majBandeauAttente(){
+  const el=document.getElementById('attente-indic');if(!el)return;
+  const n=_attente.size;el.hidden=!n;
+  el.textContent=n?`${n} modification${n>1?'s':''} pas encore enregistrée${n>1?'s':''} en ligne`:'';
+}
+window.addEventListener('online',()=>{if(_donneesChargees)_envoyerAttente();});
+window.addEventListener('beforeunload',e=>{if(_attente.size){e.preventDefault();e.returnValue='';}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&_donneesChargees&&_attente.size)_envoyerAttente();});
+
+// ── Instantanés en direct : on applique la version d'un autre membre, sauf si on a soi-même
+//    des modifications en attente (elles seront fusionnées à l'enregistrement)
+function _surInstantane(key,s,apres){
+  if(!s.exists||(s.metadata&&s.metadata.hasPendingWrites))return;
+  const d=s.data(),rev=typeof d.rev==='number'?d.rev:0,val=_neutre(d.value);
+  if(_attente.has(key)||_enCours[key])return;
+  if(_egal(val,_base[key])){_rev[key]=rev;return;}
+  (_VARS[key]||[0,()=>{}])[1](val);lsSet(key,val);_memoriserBase(key,val,rev);
+  if(apres)apres();else _rafraichirPage();
+}
+
+// ── Au chargement : reprendre les modifications restées sur l'appareil
+function _reprendreAttente(serveur){
+  const enAttente=_lireAttente().filter(k=>_VARS[k]);let n=0;
+  enAttente.forEach(k=>{
+    if(!(k in serveur))return; // donnée pas encore chargée (secondaire) : reprise plus tard
+    let base=null;try{base=JSON.parse(localStorage.getItem('gef_base_'+k)||'null');}catch(e){}
+    const local=lsGet(k,undefined);if(local===undefined)return;
+    const srv=serveur[k];
+    const val=base&&srv!==undefined&&!_egal(srv,base.val)?_fusion(k,base.val,local,srv):local;
+    if(_egal(val,srv)){try{localStorage.removeItem('gef_base_'+k);}catch(e){}return;}
+    _VARS[k][1](val);lsSet(k,val);_attente.add(k);n++;
+  });
+  _attente.forEach(k=>{if(!enAttente.includes(k))return;});
+  _sauverAttente();
+  if(n){_envoyerAttente();showToast(`${n} modification${n>1?'s':''} faite${n>1?'s':''} sans connexion ${n>1?'sont enregistrées':'est enregistrée'}`,'✅','success');}
+  _majBandeauAttente();
+}
+
+// ── Copies de sécurité : une par jour, gardées 30 jours, restaurables
+const _CLES_COPIE=['gef_membres','gef_events','gef_presences','gef_compta','gef_cotisations','gef_finances','gef_event_types','gef_documents','gef_event_subpages','gef_don_data'];
+function _cleCopie(jour,k){return`bak_${jour}_${k}`;}
+async function _indexCopies(){const d=await db.collection('gef_data').doc('bak_index').get();return(d.exists&&d.data().value&&Array.isArray(d.data().value.jours))?d.data().value.jours:[];}
+async function _faireCopie(etiquette){
+  const ecrits=[];
+  for(const k of _CLES_COPIE){
+    if(_SECONDAIRES.includes(k)&&!_secondairesChargees.has(k))continue;
+    const v=_VARS[k][0]();if(v==null||_jsonBytes({value:v})>FIRESTORE_MAX_BYTES)continue;
+    await db.collection('gef_data').doc(_cleCopie(etiquette,k)).set({value:v,majPar:_authUser?_authUser.email:null,majLe:new Date().toISOString()});ecrits.push(k);
+  }
+  const jours=await _indexCopies();if(!jours.includes(etiquette))jours.push(etiquette);jours.sort();
+  const garder=jours.slice(-35),retirer=jours.slice(0,-35);
+  await db.collection('gef_data').doc('bak_index').set({value:{jours:garder},majLe:new Date().toISOString()});
+  retirer.forEach(j=>_CLES_COPIE.forEach(k=>db.collection('gef_data').doc(_cleCopie(j,k)).delete().catch(()=>{})));
+  return ecrits;
+}
+async function _copieDuJour(){
+  if(!db||!_donneesChargees||_attente.size)return;
+  try{const jour=_aujourdhui(),jours=await _indexCopies();if(jours.includes(jour))return;await _faireCopie(jour);}
+  catch(e){console.warn('Copie du jour impossible :',e);}
+}
+async function ouvrirCopies(){
+  const el=document.getElementById('copies-liste');el.innerHTML='<p class="fin-muted">Chargement…</p>';
+  document.getElementById('modal-copies').classList.add('open');
+  try{
+    const jours=(await _indexCopies()).slice().reverse();
+    el.innerHTML=jours.length?jours.map(j=>`<div class="copie-ligne"><span>${/^\d{4}-\d{2}-\d{2}$/.test(j)?_dateCourte(j):_e(j.replace(/^(\d{4}-\d{2}-\d{2})-avant-(\d{2})(\d{2})$/,(m,a,h,mi)=>_dateCourte(a)+' à '+h+'h'+mi+' (avant restauration)'))}</span><button type="button" class="btn btn-secondary btn-sm" onclick="restaurerCopie('${_e(j)}')">Restaurer</button></div>`).join('')
+      :'<p class="fin-muted">Aucune copie pour le moment : la première est faite automatiquement aujourd’hui.</p>';
+  }catch(e){el.innerHTML='<p class="fin-ko">Les copies ne sont pas accessibles sans connexion.</p>';}
+}
+function restaurerCopie(etiquette){
+  iosConfirm(`Remettre toutes les données (membres, présences, événements, cotisations, comptabilité…) dans leur état de la copie « ${etiquette} » ? Une copie de l'état actuel est faite juste avant, pour pouvoir revenir en arrière.`,async()=>{
+    try{
+      const h=new Date(),etiq=`${_aujourdhui()}-avant-${String(h.getHours()).padStart(2,'0')}${String(h.getMinutes()).padStart(2,'0')}`;
+      await _faireCopie(etiq);
+      let n=0;
+      for(const k of _CLES_COPIE){const d=await db.collection('gef_data').doc(_cleCopie(etiquette,k)).get();if(!d.exists)continue;const v=_neutre(d.data().value);_VARS[k][1](v);_remplacer.add(k);save(k,_VARS[k][0]());n++;}
+      closeModal('modal-copies');_rafraichirPage();showToast(`Copie du ${etiquette} restaurée (${n} ensembles de données)`,'✅','success');
+    }catch(e){console.warn(e);iosAlert('La restauration a échoué : vérifiez la connexion et réessayez. Aucune donnée n’a été perdue.');}
+  },{title:'Restaurer une copie',confirmLabel:'Restaurer',danger:true,icon:'🔄'});
+}
+function telechargerCopie(){
+  const o={app:'GE-FAIS',version:1,le:new Date().toISOString(),par:_authUser?_authUser.email:null,donnees:{}};
+  _CLES_COPIE.forEach(k=>{o.donnees[k]=_VARS[k][0]();});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=`gefais_copie_${_aujourdhui()}.json`;a.click();
+}
+function importerCopie(input){
+  const f=input.files&&input.files[0];input.value='';if(!f)return;
+  const r=new FileReader();r.onload=()=>{
+    let o;try{o=JSON.parse(String(r.result));}catch(e){iosAlert('Ce fichier n’est pas une copie GE-FAIS valable.');return;}
+    if(!o||o.app!=='GE-FAIS'||!o.donnees){iosAlert('Ce fichier n’est pas une copie GE-FAIS valable.');return;}
+    iosConfirm(`Remplacer les données par celles de la copie du ${_dateCourte(o.le)} ? Une copie de l'état actuel est faite juste avant.`,async()=>{
+      try{
+        const h=new Date();await _faireCopie(`${_aujourdhui()}-avant-${String(h.getHours()).padStart(2,'0')}${String(h.getMinutes()).padStart(2,'0')}`);
+        let n=0;_CLES_COPIE.forEach(k=>{if(o.donnees[k]===undefined)return;const v=_neutre(o.donnees[k]);_VARS[k][1](v);_remplacer.add(k);save(k,_VARS[k][0]());n++;});
+        closeModal('modal-copies');_rafraichirPage();showToast(`Copie importée (${n} ensembles de données)`,'✅','success');
+      }catch(e){iosAlert('L’import a échoué : vérifiez la connexion et réessayez.');}
+    },{title:'Importer une copie',confirmLabel:'Importer',danger:true,icon:'🔄'});
+  };r.readAsText(f);
+}
+
 
 let membres=DEFAULT_MEMBRES;
 let events=DEFAULT_EVENTS;
@@ -3231,18 +3490,11 @@ function setupListeners(){
     map[p]?.();
   };
   // On ignore les snapshots dans les 3 secondes suivant notre propre sauvegarde
-  const fromOther=(key)=>!_lastSave[key]||(Date.now()-_lastSave[key]>3000);
-  db.collection('gef_data').doc('gef_membres').onSnapshot(s=>{if(s.exists&&fromOther('gef_membres')){membres=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_events').onSnapshot(s=>{if(s.exists&&fromOther('gef_events')){events=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_presences').onSnapshot(s=>{if(s.exists&&fromOther('gef_presences')){presences=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_compta').onSnapshot(s=>{if(s.exists&&fromOther('gef_compta')){compta=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_cotisations').onSnapshot(s=>{if(s.exists&&fromOther('gef_cotisations')){cotisations=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_finances').onSnapshot(s=>{if(s.exists&&fromOther('gef_finances')){finances=_finNorm(_neutre(s.data().value));rerender();}});
-  db.collection('gef_data').doc('gef_event_types').onSnapshot(s=>{if(s.exists&&fromOther('gef_event_types'))eventTypes=_neutre(s.data().value);});
-  db.collection('gef_data').doc('gef_email_historique').onSnapshot(s=>{if(s.exists&&fromOther('gef_email_historique'))emailHistorique=_neutre(s.data().value);});
-  db.collection('gef_data').doc('gef_documents').onSnapshot(s=>{if(s.exists&&fromOther('gef_documents')){documents_list=_neutre(s.data().value);rerender();}});
-  db.collection('gef_data').doc('gef_event_subpages').onSnapshot(s=>{if(s.exists&&fromOther('gef_event_subpages')){event_subpages=_neutre(s.data().value);renderEvents();}});
-  db.collection('gef_data').doc('gef_don_data').onSnapshot(s=>{if(s.exists&&fromOther('gef_don_data')){Object.assign(_donData,_neutre(s.data().value));lsSet('gef_don_data',_donData);_donApplyUI();}});
+  ['gef_membres','gef_events','gef_presences','gef_compta','gef_cotisations','gef_finances','gef_documents'].forEach(k=>db.collection('gef_data').doc(k).onSnapshot(s=>_surInstantane(k,s)));
+  db.collection('gef_data').doc('gef_event_types').onSnapshot(s=>_surInstantane('gef_event_types',s,()=>{}));
+  db.collection('gef_data').doc('gef_email_historique').onSnapshot(s=>_surInstantane('gef_email_historique',s,()=>{}));
+  db.collection('gef_data').doc('gef_event_subpages').onSnapshot(s=>_surInstantane('gef_event_subpages',s,()=>renderEvents()));
+  db.collection('gef_data').doc('gef_don_data').onSnapshot(s=>_surInstantane('gef_don_data',s,()=>{lsSet('gef_don_data',_donData);_donApplyUI();}));
 }
 
 function fmtDate(d){if(!d)return'—';const[y,m,day]=d.split('T')[0].split('-');return`${day}/${m}/${y}`;}
@@ -3375,6 +3627,9 @@ async function _chargerDonnees(){
       else if(i===9&&val){Object.assign(_donData,val);lsSet('gef_don_data',_donData);}
       else if(i===10)finances=_finNorm(val);
     });
+    // Modifications restées sur l'appareil : reprises AVANT de remplacer la copie locale
+    {const serveur={};docs.forEach((d,i)=>{if(!d||!d.exists)return;const raw=_neutre(d.data().value);serveur[keys[i]]=raw;_memoriserBase(keys[i],raw,d.data().rev);});
+     _reprendreAttente(serveur);}
     membres&&lsSet('gef_membres',membres);
     events&&lsSet('gef_events',events);
     presences&&lsSet('gef_presences',presences);
@@ -3435,7 +3690,9 @@ async function _chargerSecondaires(essai=1){
       if(k==='gef_documents')documents_list=val||[];
       if(k==='gef_email_historique')emailHistorique=val||[];
       lsSet(k,val||[]);_secondairesChargees.add(k);
+      if(d.exists){_memoriserBase(k,_neutre(d.data().value),d.data().rev);_reprendreAttente({[k]:_base[k]});}
     });
+    setTimeout(_copieDuJour,4000);
     const p=document.querySelector('.page.active')?.id?.replace('page-','');
     if(p==='documents')renderDocuments();
     if(p==='messagerie')renderMessagerie();
