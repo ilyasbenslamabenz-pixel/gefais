@@ -18,7 +18,7 @@ L'**espace comité** (`/gestion/`) est utilisé par les trois membres du comité
 
 ## Product Purpose
 
-GE-FAIS est une association genevoise à but non lucratif, entièrement bénévole. Son action principale : les **maraudes**, des tournées à pied dans les rues de Genève à la rencontre des personnes qui vivent dehors, avec un repas, une boisson chaude et du temps pour écouter. Autour : réunions de membres, sorties, assemblée générale.
+GE-FAIS est une association genevoise à but non lucratif, entièrement bénévole. Son action principale : les **maraudes**, des tournées à pied dans les rues de Genève à la rencontre des personnes sans abri ou en situation de précarité, avec un repas, une boisson chaude et du temps pour écouter. Autour : réunions de membres, sorties, assemblée générale.
 
 Le site fait connaître l'association, permet d'adhérer et de donner, et oriente les personnes dans le besoin vers les lieux d'aide. L'espace comité fait tourner l'association au quotidien.
 
