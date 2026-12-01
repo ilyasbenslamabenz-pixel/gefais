@@ -1,0 +1,4 @@
+Source : https://github.com/jeffreytse/grimoire-core (commit 3a3d01c), skills/music/composition/skills/design-film-score
+Licence : MIT (copie dans LICENSE)
+Note GE-FAIS : le chiffre « 30–50 % » de la section Impact n'est pas sourcé ; ne pas le reprendre.
+Relue et installée le 01.12.2026 pour GE-FAIS ; aucune modification.
