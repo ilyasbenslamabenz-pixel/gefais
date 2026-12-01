@@ -1,0 +1,3 @@
+Source : https://github.com/addyosmani/web-quality-skills (commit afa8da9)
+Licence : MIT (copie dans LICENSE)
+Relue et installée le 01.12.2026 pour GE-FAIS. Ne pas modifier : réinstaller depuis la source pour mettre à jour.

@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- GABARIT DE L'AGENCE : copiez ce fichier dans votre dossier, remplissez DESIGNS, gardez le reste. -->
+<html lang="fr"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Ajoutez d'autres familles Google Fonts ici si votre territoire le justifie -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+  :root{--ink:#0e0d0c;--paper:#f3f1ec;--red:#d42a20;--rouge:#ee1e27;--jaune:#fdc915}
+  html,body{margin:0;background:#000}
+  #c{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--ink);color:var(--paper)}
+  .abs{position:absolute}
+  .mono{font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:21px;letter-spacing:.14em;text-transform:uppercase;line-height:1.5}
+  .grot{font-family:'Archivo',sans-serif;font-weight:800;letter-spacing:-.035em;line-height:.92}
+  .serif{font-family:'Instrument Serif',serif;font-style:italic;letter-spacing:-.01em;line-height:1}
+  /* Mot-symbole officiel GE-FAIS (couleur = background) */
+  .mot{display:block;aspect-ratio:771/150;-webkit-mask:url(src/gefais-mot.svg) center/contain no-repeat;mask:url(src/gefais-mot.svg) center/contain no-repeat}
+  /* Révélation ligne par ligne sans couper les jambages (g, p, q) */
+  .ligne{overflow:hidden;display:block;padding-bottom:.2em;margin-bottom:-.2em}
+  .ligne>span{display:block}
+  #grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay}
+</style></head>
+<body><div id="c"></div>
+<script>
+const W=1080,H=1920,NS='http://www.w3.org/2000/svg',SRC='src/';
+const ID=new URLSearchParams(location.search).get('id');
+const C=document.getElementById('c');
+const clamp=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=x=>1-Math.pow(1-x,3),easeIO=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const h=(tag,attrs={},parent=C,html)=>{const e=document.createElement(tag);for(const k in attrs){if(k==='style')e.style.cssText=attrs[k];else e.setAttribute(k,attrs[k]);}if(html!=null)e.innerHTML=html;parent.appendChild(e);return e;};
+const s=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
+const svgPlein=(parent=C,vb=`0 0 ${W} ${H}`)=>s('svg',{width:W,height:H,viewBox:vb,class:'abs',style:'left:0;top:0'},parent);
+// Anneau du logo : 12 points, coordonnées exactes (viewBox 40×40). 'r' = point rouge, 'j' = point jaune. Ils doivent rester visibles.
+const ANNEAU=[[20.24,3.56,2.8],[28.72,5.76,2.52],[35.24,11.6,2.16],[37.88,19.92,2.12],[35.72,28.56,2.04],[29.2,34.64,1.84],[20.48,37.48,1.76],[12.08,35.4,1.84],[5.76,29.44,2.68],[3.36,20.8,3.36,'j'],[5.36,12.28,3.32,'r'],[11.64,6.04,2.84]];
+function anneau(g,cx,cy,k,couleur,opts={}){return ANNEAU.map(([x,y,r,t])=>{const c=s('circle',{cx:cx+(x-20.6)*k,cy:cy+(y-20.5)*k,r:r*k},g);c.setAttribute('fill',t==='j'?(opts.jaune||'var(--jaune)'):t==='r'?(opts.rouge||'var(--rouge)'):couleur);return c;});}
+// Grain argentique : grain(graine, opacité) ; pour une vidéo, graine = Math.floor(t*12)
+const grainEl=h('div',{id:'grain'},document.body);
+function grain(seed,op){C.appendChild(grainEl);grainEl.style.opacity=op;grainEl.innerHTML=`<svg width="${W}" height="${H}"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="${seed}" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.6 -.3"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>`;}
+// Bloc de lignes révélables : const T=txt('grot','left:80px;top:400px;font-size:120px',['Ligne 1','Ligne 2']);
+function txt(cls,css,lignes,parent=C){const e=h('div',{class:'abs '+cls,style:css},parent);const spans=lignes.map(l=>{const L=h('span',{class:'ligne'},e);return h('span',{},L,l);});return{e,spans};}
+const reveler=(spans,t,debut,pas,duree=.7)=>spans.forEach((sp,i)=>{const p=ease(seg(t,debut+i*pas,debut+i*pas+duree));sp.style.transform=`translateY(${(1-p)*150}%)`;});
+const fondu=(e,t,a,b)=>{e.style.opacity=ease(seg(t,a,b));};
+const mot=(css,couleur='var(--paper)')=>h('span',{class:'abs mot',style:css+';background:'+couleur});
+
+/* ───────── VOS DESIGNS ─────────
+   Une entrée par ID. construire() bâtit la scène (peut être async) et renvoie une fonction maj(t).
+   Image : maj est appelée une fois avec t = 99 (état final). Vidéo : duree entre 6 et 10 s, maj(t) doit être
+   déterministe (même t => même image : pas de Math.random() non seedé, pas d'animations CSS, pas de setTimeout).  */
+const DESIGNS={
+  I000:{construire(){C.style.background='var(--paper)';const T=txt('grot','left:80px;top:400px;font-size:120px;color:var(--ink)',['Exemple']);return t=>{grain(3,.2);};}},
+  V000:{duree:6,construire(){const T=txt('grot','left:80px;top:400px;font-size:120px',['Exemple']);return t=>{reveler(T.spans,t,.5,.2);grain(Math.floor(t*12),.25);};}},
+};
+
+(async()=>{
+  await Promise.all(['800 100px Archivo','700 100px Archivo','300 40px "IBM Plex Mono"','400 20px "IBM Plex Mono"','500 20px "IBM Plex Mono"','italic 400 60px "Instrument Serif"'].map(f=>document.fonts.load(f)));
+  if(window.POLICES_EN_PLUS)await Promise.all(window.POLICES_EN_PLUS.map(f=>document.fonts.load(f)));
+  await document.fonts.ready;
+  const d=DESIGNS[ID];if(!d){document.body.textContent='ID inconnu '+ID;return;}
+  window.DUREE=d.duree||0;
+  const maj=await d.construire();
+  await Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
+  window.rendre=t=>maj(t);maj(d.duree?0:99);window.PRET=true;
+})();
+</script></body></html>
