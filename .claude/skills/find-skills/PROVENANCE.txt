@@ -1,0 +1,3 @@
+Source : https://github.com/vercel-labs/skills (commit 6de9f49), dossier skills/find-skills
+Licence : MIT (copie dans LICENSE)
+Relue et installée le 01.12.2026 pour GE-FAIS. Section « Règle locale GE-FAIS » ajoutée à la fin du SKILL.md (le reste est inchangé).
