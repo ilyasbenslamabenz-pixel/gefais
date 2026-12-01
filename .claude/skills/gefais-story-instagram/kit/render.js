@@ -1,6 +1,6 @@
 /* Rendu des stories GE-FAIS.
    node render.js <url-de-la-page> <ID,ID,...> <dossier-servi-par-le-serveur>
-   La page est chargée avec ?id=<ID> ; elle définit window.PRET, window.rendre(t) et, pour une vidéo (ID en V…), window.DUREE (4–15 s).
+   La page est chargée avec ?id=<ID> ; elle définit window.PRET, window.rendre(t) et, pour une vidéo (ID en V…), window.DUREE (4–60 s).
    Sorties à côté de la page, dans out/ : I001.png (1080×1920), V001.mp4 (H.264 30 i/s) et des aperçus légers dans out/apercus/. */
 const {chromium}=require('playwright');const {execSync}=require('child_process');const fs=require('fs'),path=require('path');
 const [,,url,ids,racine]=process.argv;
@@ -19,7 +19,7 @@ const OUT=path.join(dossier,'out'),AP=path.join(OUT,'apercus');fs.mkdirSync(AP,{
       await p.screenshot({path:`${OUT}/${id}.png`});
       execSync(`ffmpeg -loglevel error -y -i ${OUT}/${id}.png -vf scale=540:-1 -q:v 3 ${AP}/${id}.jpg`);console.log('ok',id);
     }else{
-      const fps=30,d=await p.evaluate(()=>window.DUREE);if(!(d>=4&&d<=15))throw new Error(id+' : DUREE manquante ou hors 4–15 s');
+      const fps=30,d=await p.evaluate(()=>window.DUREE);if(!(d>=4&&d<=60))throw new Error(id+' : DUREE manquante ou hors 4–60 s');
       const N=Math.round(d*fps),dir=`${OUT}/_f_${id}`;fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir);
       for(let i=0;i<N;i++){await p.evaluate(t=>window.rendre(t),i/fps);await p.screenshot({path:`${dir}/f${String(i).padStart(4,'0')}.jpg`,type:'jpeg',quality:92});}
       execSync(`ffmpeg -loglevel error -y -framerate ${fps} -i ${dir}/f%04d.jpg -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 18 -preset medium -movflags +faststart ${OUT}/${id}.mp4`);
