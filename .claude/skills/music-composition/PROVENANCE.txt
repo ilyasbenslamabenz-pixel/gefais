@@ -1,0 +1,4 @@
+Source : https://github.com/sjy051/music-composition (commit 07cecf9)
+Licence : documentation CC BY 4.0 (« Based on “Music Composition Agent Skill”, licensed under CC BY 4.0 »), code MIT ; copie dans LICENSE
+Copié : SKILL.md, references/, assets/. Non copié : scripts/ et benchmarks/ (outils de mainteneur).
+Relue et installée le 01.12.2026 pour GE-FAIS ; aucune modification.

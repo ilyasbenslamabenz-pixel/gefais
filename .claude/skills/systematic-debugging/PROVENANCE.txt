@@ -1,0 +1,5 @@
+Source : https://github.com/obra/superpowers (commit 22f0b46)
+Licence : MIT (copie dans LICENSE)
+Relue et installée le 01.12.2026 pour GE-FAIS. Ne pas modifier : réinstaller depuis la source pour mettre à jour.
+
+Note GE-FAIS : find-polluter.sh et condition-based-waiting-example.ts n'ont pas été copiés (sans usage pour ce site statique) ; les références à ces fichiers dans les .md peuvent être ignorées.
