@@ -1936,7 +1936,6 @@ body.menu-ouvert{overflow:hidden}
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-primary btn-sm" onclick="openMemberModal()">+ Ajouter</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="exportMembresCSV()">Exporter</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="inviterTousEspace()">Inviter à l’espace membre</button>
         </div>
       </div>
       <!-- KPI membres -->
@@ -3346,7 +3345,6 @@ async function _ecrire(key){
     _showSaveStatus('saved',_attente.size?'Enregistrement…':'Enregistré');
     if(res.fusion){showToast('Modifications d’un autre membre du comité intégrées','🔄','success');_rafraichirPage();}
     if(key==='gef_events')_publierAgenda();
-    if(key==='gef_membres'||key==='gef_cotisations')_planifierEspaces();
     _majBandeauAttente();
   }catch(e){
     console.warn('Enregistrement impossible ('+key+') :',e);
@@ -3658,7 +3656,6 @@ async function _chargerDonnees(){
     _migrerFichiersAdhesion();
     _chargerSecondaires();
     setTimeout(_publierAgenda,1500);
-    _planifierEspaces(4000);_ecouterDemandesEspace();
   }catch(e){
     console.warn('Chargement des données impossible :',e);
     const refus=/permission/i.test(String((e&&(e.code||e.message))||''));
@@ -3952,14 +3949,12 @@ function ouvrirMembre(id){
       ${ligne('Téléphone',tel?`<a href="tel:${esc(tel.replace(/\s/g,''))}">${esc(tel)}</a>`:'')}
       ${ligne('Adresse',esc(m.adresse||''))}
       ${ligne('Adhésion',esc(adhTxt))}
-      ${ligne('Espace membre',_emailEspace(m)?(m.inviteEspace?'Invité·e le '+_dateCourte(m.inviteEspace):'Pas encore invité·e')+(m.coordParMembre?'<br>Coordonnées corrigées par le membre le '+_dateCourte(m.coordParMembre):''):'Sans adresse e-mail valable')}
       ${ligne('Notes',esc(m.notes||''))}
     </dl>
     <div class="mf-actions">
       <button type="button" class="btn btn-secondary" onclick="closeModal('modal-membre-fiche');ouvrirFicheAdhesion(${m.id})">Fiche d'adhésion</button>
       <button type="button" class="btn btn-primary" onclick="closeModal('modal-membre-fiche');editMember(${m.id})">Modifier</button>
     </div>
-    ${_emailEspace(m)?`<button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px;justify-content:center" onclick="closeModal('modal-membre-fiche');inviterEspace(${m.id})">${m.inviteEspace?'Renvoyer l’invitation à l’espace membre':'Inviter dans l’espace membre'}</button>`:''}
     <button type="button" class="mf-delete" onclick="closeModal('modal-membre-fiche');deleteMember(${m.id})">Supprimer ce membre</button>`;
   document.getElementById('modal-membre-fiche').classList.add('open');
 }
@@ -4314,139 +4309,6 @@ async function _publierAgenda(){
     console.warn('Agenda public non publié :',e);
     showToast('Les rendez-vous n’ont pas pu être publiés sur le site','⚠️','warn');
   }
-}
-// ── ESPACE MEMBRE ────────────────────────────────────────────────
-// Chaque membre ayant un e-mail a une fiche (espace/{e-mail}) que lui seul peut lire :
-// coordonnées, cotisations avec factures et quittances, bulletin d'adhésion signé.
-// La gestion la tient à jour ; le membre ne peut qu'envoyer une demande de changement
-// de coordonnées (espace_demandes), appliquée ici automatiquement.
-const ESPACE_URL='https://www.gefais.ch/espace/';
-const _TYPE_LIBS={'Actif':'Membre actif','Actif Suisse':'Membre actif suisse','Passif':'Membre passif'};
-let _espaceMinuterie=null,_espaceSigs=null,_espaceEnCours=false,_espaceRefaire=false,_espaceEcoute=null;
-const _bulletinsEspace={},_demandesEspaceVues=new Set();
-function _emailEspace(m){const e=String((m&&m.email)||'').trim().toLowerCase();return _MAIL_RE.test(e)?e:'';}
-function _empreinte(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return(h>>>0).toString(36)+'.'+s.length.toString(36);}
-function _adresseEspace(t){
-  const txt=String(t||'').trim(),a=window.gefaisAdresseStructuree?gefaisAdresseStructuree(txt):null;
-  return a?{rue:(a.rue+' '+a.num).trim(),npa:a.npa,localite:a.ville,texte:txt}:{rue:txt,npa:'',localite:'',texte:txt};
-}
-async function _bulletinEspace(m){
-  const id=m.adhesionDemandeId;if(!id)return null;
-  let d=(typeof _demandesData!=='undefined'&&Array.isArray(_demandesData))?_demandesData.find(x=>x.id===id):null;
-  if(!d){
-    if(!(id in _bulletinsEspace)){const doc=await db.collection('gef_demandes').doc(id).get();_bulletinsEspace[id]=doc.exists?{id:doc.id,...doc.data()}:null;}
-    d=_bulletinsEspace[id];
-  }
-  if(!d||!d.sigPresident||!d.sigVp)return null;
-  const b={};['prenom','nom','adresse','npa','localite','email','tel','type','motivation','signature','date','dateValidation','sigPresident','sigVp'].forEach(k=>{if(d[k]!=null)b[k]=d[k];});
-  return b;
-}
-function _ficheEspace(m,bulletin){
-  const mois=['','janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-  const adh=String(m.adhesion||'').split('-');
-  const cs=(Array.isArray(cotisations)?cotisations:[]).filter(c=>c&&c.membreId===m.id).sort((a,b)=>b.annee-a.annee).slice(0,6).map(c=>{
-    const etat=_etatCotis(c);
-    return{annee:c.annee,periode:_periodeCotis(m,c.annee).label,montant:+c.montant||COTIS_MONTANT,etat,
-      datePaiement:etat==='paye'?(c.datePaiement||''):'',
-      facture:c.facture&&c.facture.envoyee&&etat!=='exonere'?_donneesFacture(c):null,
-      quittance:etat==='paye'?_donneesQuittance(c):null};
-  });
-  return JSON.parse(JSON.stringify({
-    membre:{prenom:m.prenom||'',nom:m.nom||'',email:_emailEspace(m),tel:m.tel||'',adresse:_adresseEspace(m.adresse),type:m.type||'',typeLib:_TYPE_LIBS[m.type]||'',
-      adhesion:adh[0]?((adh[1]?mois[+adh[1]]+' ':'')+adh[0]):''},
-    cotisations:cs,bulletin:bulletin||null}));
-}
-function _planifierEspaces(delai){clearTimeout(_espaceMinuterie);_espaceMinuterie=setTimeout(_publierEspaces,delai==null?2500:delai);}
-async function _publierEspaces(){
-  if(!db||!_donneesChargees||!Array.isArray(membres))return;
-  if(_espaceEnCours){_espaceRefaire=true;return;}
-  _espaceEnCours=true;let change=false;
-  const index=db.collection('gef_data').doc('espace_index');
-  try{
-    if(_espaceSigs===null){const d=await index.get();_espaceSigs=(d.exists&&d.data().value)||{};}
-    const voulus={};
-    membres.forEach(m=>{const e=_emailEspace(m);if(e&&!voulus[e])voulus[e]=m;});
-    for(const [e,m] of Object.entries(voulus)){
-      const fiche=_ficheEspace(m,await _bulletinEspace(m)),sig=_empreinte(JSON.stringify(fiche));
-      if(_espaceSigs[e]===sig)continue;
-      await db.collection('espace').doc(e).set({...fiche,maj:new Date().toISOString()});
-      _espaceSigs[e]=sig;change=true;
-    }
-    for(const e of Object.keys(_espaceSigs)){
-      if(voulus[e])continue;
-      await db.collection('espace').doc(e).delete();
-      delete _espaceSigs[e];change=true;
-    }
-  }catch(e){console.warn('Espaces membres non mis à jour :',e);}
-  finally{
-    if(change)await index.set({value:_espaceSigs,majLe:new Date().toISOString()}).catch(x=>console.warn(x));
-    _espaceEnCours=false;
-    if(_espaceRefaire){_espaceRefaire=false;_planifierEspaces(500);}
-  }
-}
-// Demandes de changement de coordonnées envoyées depuis l'espace membre
-function _ecouterDemandesEspace(){
-  if(!db||_espaceEcoute)return;
-  _espaceEcoute=db.collection('espace_demandes').where('statut','==','nouvelle').onSnapshot(
-    s=>s.docs.forEach(_appliquerDemandeEspace),
-    e=>{console.warn('Demandes de l’espace membre non lues :',e);_espaceEcoute=null;});
-}
-async function _appliquerDemandeEspace(doc){
-  if(_demandesEspaceVues.has(doc.id)||!_donneesChargees)return;
-  _demandesEspaceVues.add(doc.id);
-  const r=doc.data()||{},ch=(r.changements&&typeof r.changements==='object')?r.changements:{};
-  const m=membres.find(x=>_emailEspace(x)===String(r.email||'').toLowerCase());
-  try{
-    if(m){
-      const net=v=>String(v??'').replace(/[<>"`]/g,'').replace(/\s+/g,' ').trim().slice(0,120);
-      const avant={adresse:m.adresse||'',tel:m.tel||''};
-      if('adresse' in ch||'npa' in ch||'localite' in ch){
-        const a=_adresseEspace(m.adresse);
-        const rue='adresse' in ch?net(ch.adresse):a.rue,npa='npa' in ch?net(ch.npa):a.npa,loc='localite' in ch?net(ch.localite):a.localite;
-        m.adresse=[rue,[npa,loc].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      }
-      if('tel' in ch)m.tel=net(ch.tel);
-      if(m.adresse!==avant.adresse||m.tel!==avant.tel){
-        m.coordParMembre=new Date().toISOString();
-        save('gef_membres',membres);renderMembres();
-        showToast(`${m.prenom||''} ${m.nom||''} a mis à jour ses coordonnées`.trim(),'📇','success');
-      }
-    }
-    await doc.ref.delete();
-  }catch(e){console.warn('Demande de l’espace membre non traitée :',e);_demandesEspaceVues.delete(doc.id);}
-}
-// Invitations
-function _invitationEspace(m){
-  const e=_emailEspace(m);
-  return{sujet:'Votre espace membre GE-FAIS',corps:`Bonjour ${m.prenom||''},\n\nVotre espace membre GE-FAIS est prêt. Vous y trouvez :\n- vos coordonnées, que vous pouvez corriger vous-même ;\n- votre cotisation, avec vos factures et quittances à télécharger ;\n- votre bulletin d'adhésion signé, la charte et les statuts.\n\nOuvrez ce lien et confirmez votre adresse e-mail (${e}) : vous recevrez un lien de connexion, sans mot de passe à retenir.\n${ESPACE_URL}?e=${encodeURIComponent(e)}\n\nÀ bientôt,\nLe comité de GE-FAIS`};
-}
-async function _envoyerInvitations(liste){
-  await _publierEspaces();
-  const ok=[],ko=[];
-  for(const m of liste){
-    try{const t=_invitationEspace(m);await _deposerMail(_emailEspace(m),t.sujet,t.corps);m.inviteEspace=new Date().toISOString();ok.push(m);}
-    catch(e){console.error(e);ko.push(`${m.prenom||''} ${m.nom||''}`.trim());}
-  }
-  if(ok.length){
-    save('gef_membres',membres);
-    emailHistorique.unshift({id:Date.now(),date:new Date().toISOString(),sujet:'Votre espace membre GE-FAIS',destinataires:ok.map(m=>`${m.prenom||''} ${m.nom||''}`.trim()),adresses:ok.map(_emailEspace),corps:'Invitation à l’espace membre',fichiers:[],direct:true});
-    save('gef_email_historique',emailHistorique);
-    renderMembres();
-  }
-  if(ko.length)iosAlert(`${ok.length} invitation${ok.length>1?'s':''} envoyée${ok.length>1?'s':''}. Échec pour : ${ko.join(', ')}. Vérifiez la connexion et réessayez.`,'Envoi incomplet');
-  else showToast(ok.length>1?`${ok.length} invitations envoyées`:'Invitation envoyée','✉️','success');
-}
-function inviterEspace(id){
-  const m=membres.find(x=>x.id===id);if(!m)return;
-  if(!_emailEspace(m)){iosAlert('Ajoutez d’abord une adresse e-mail valable à ce membre : c’est elle qui lui sert à se connecter.');return;}
-  if(!db){iosAlert('Pas de connexion à la base pour le moment.');return;}
-  iosConfirm(`${m.inviteEspace?'Renvoyer':'Envoyer'} l’invitation à l’espace membre à ${m.prenom||''} ${m.nom||''} (${_emailEspace(m)}) ?`,()=>_envoyerInvitations([m]),{confirmLabel:'Envoyer',title:'Espace membre'});
-}
-function inviterTousEspace(){
-  if(!db){iosAlert('Pas de connexion à la base pour le moment.');return;}
-  const liste=membres.filter(m=>_emailEspace(m)&&!m.inviteEspace),sans=membres.filter(m=>!_emailEspace(m)).length;
-  if(!liste.length){iosAlert('Tous les membres qui ont une adresse e-mail ont déjà reçu leur invitation.'+(sans?` ${sans} membre${sans>1?'s n’ont':' n’a'} pas d’adresse e-mail valable.`:''),'Espace membre');return;}
-  iosConfirm(`Envoyer l’invitation à l’espace membre aux ${liste.length} membre${liste.length>1?'s':''} pas encore invité${liste.length>1?'s':''} ?`+(sans?` (${sans} sans adresse e-mail valable ne recevr${sans>1?'ont':'a'} rien.)`:''),()=>_envoyerInvitations(liste),{confirmLabel:'Envoyer',title:'Espace membre'});
 }
 // ── TYPES ÉVÉNEMENTS ─────────────────────────────────────────────
 const TYPES_FIXES=['Réunion','Maraude','Autre'];
@@ -5767,7 +5629,7 @@ const MAIL_MAX_PJ=600*1024;
 const _MAIL_RE=/^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 function _htmlEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function _mailHtml(texte){
-  const corps=_htmlEsc(texte).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" style="color:#d42a20">'+u+'</a>').replace(/\r?\n/g,'<br>');
+  const corps=_htmlEsc(texte).replace(/\r?\n/g,'<br>');
   return '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#141414;max-width:560px">'
     +'<div style="font-weight:800;font-size:18px;letter-spacing:-.02em;margin-bottom:20px"><span style="color:#d42a20">&#9679;</span> GE-FAIS</div>'
     +'<div>'+corps+'</div>'
@@ -5821,7 +5683,7 @@ function envoyerEmailDirect(){
 }
 
 const _MODELES={
-  bienvenue:()=>({sujet:'Bienvenue chez GE-FAIS',corps:'Bonjour {prenom},\n\nLe comité a validé votre adhésion : bienvenue dans l\'association GE-FAIS !\n\nVous recevrez par e-mail les dates des prochains rendez-vous. La cotisation annuelle est de 50 CHF : votre facture vous parviendra par e-mail, avec une section paiement à scanner depuis l\'application de votre banque.\n\nVotre espace membre vous permet de suivre votre cotisation, de corriger vos coordonnées et de retrouver vos documents. Pour y entrer, indiquez cette adresse e-mail sur la page suivante : https://www.gefais.ch/espace/\n\nPour toute question, répondez simplement à cet e-mail.\n\nÀ très bientôt,\nLe comité de GE-FAIS'}),
+  bienvenue:()=>({sujet:'Bienvenue chez GE-FAIS',corps:'Bonjour {prenom},\n\nLe comité a validé votre adhésion : bienvenue dans l\'association GE-FAIS !\n\nVous recevrez par e-mail les dates des prochains rendez-vous. La cotisation annuelle est de 50 CHF : votre facture vous parviendra par e-mail, avec une section paiement à scanner depuis l\'application de votre banque.\n\nPour toute question, répondez simplement à cet e-mail.\n\nÀ très bientôt,\nLe comité de GE-FAIS'}),
   cotisation:()=>{const a=new Date().getFullYear();return{sujet:`Cotisation ${a} GE-FAIS`,corps:`Bonjour {prenom},\n\nPetit rappel amical : votre cotisation ${a} de 50 CHF ne nous est pas encore parvenue.\n\nVous pouvez la régler par virement :\nIBAN CH58 0021 5215 3246 9901 V (Association GE-FAIS)\n\nSi vous l'avez déjà payée, merci de ne pas tenir compte de ce message.\n\nMerci pour votre soutien,\nLe comité de GE-FAIS`};},
   rdv:()=>{const auj=new Date().toISOString().slice(0,10);const e=events.filter(x=>x.date>=auj).sort((a,b)=>a.date.localeCompare(b.date))[0];
     const quoi=e?(e.nom||e.type||'Rendez-vous'):'[nom du rendez-vous]';
