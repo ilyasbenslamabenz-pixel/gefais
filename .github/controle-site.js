@@ -4,7 +4,7 @@
 const { chromium, devices } = require('playwright');
 const tls = require('tls');
 const BASE = 'https://www.gefais.ch/';
-const PAGES = ['', 'accueil.html', 'association.html', 'activites.html', 'equipe.html', 'engager.html', 'dons.html', 'questions.html', 'aide.html', 'charte.html', 'confidentialite.html', 'adhesion.html', 'gestion/'];
+const PAGES = ['', 'accueil.html', 'association.html', 'activites.html', 'equipe.html', 'engager.html', 'dons.html', 'questions.html', 'aide.html', 'charte.html', 'confidentialite.html', 'adhesion.html', 'espace/', 'gestion/'];
 const EXTERNE = /fonts\.(googleapis|gstatic)\.com|firestore\.googleapis\.com|googleapis\.com\/identitytoolkit|gstatic\.com\/firebasejs|cdnjs\.cloudflare\.com/;
 const pb = [];
 let n = 0;
@@ -52,6 +52,7 @@ function certificat() {
       if (nomApp === 'bureau') {
         if (pg === 'dons.html') ok('dons : QR et IBAN', await p.evaluate(() => /CH58\s?0021\s?5215\s?3246\s?9901\s?V/.test(document.body.innerText) && [...document.images].some(i => /qr/.test(i.src) && i.naturalWidth > 0)));
         if (pg === 'adhesion.html') ok('adhésion : formulaire complet', await p.evaluate(() => ['f-prenom', 'f-nom', 'f-email', 'f-statuts', 'f-donnees'].every(id => document.getElementById(id)) && !!document.querySelector('canvas')));
+        if (pg === 'espace/') ok('espace membre : connexion par e-mail', await p.waitForSelector('#v-connexion:not([hidden]) #e-email', { timeout: 8000 }).then(() => true).catch(() => false));
         if (pg === 'gestion/') ok('gestion : écran de connexion', await p.evaluate(() => !!document.getElementById('login-email') && !!document.getElementById('login-btn')));
         if (pg === 'activites.html') ok('activités : agenda affiché', await p.evaluate(() => document.querySelectorAll('#agenda .rows li').length > 0));
       }

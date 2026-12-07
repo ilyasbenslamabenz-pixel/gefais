@@ -826,18 +826,20 @@ body.menu-open .haut{opacity:0;pointer-events:none}
     <p>Ces données servent à étudier votre demande, à gérer votre adhésion et vos cotisations, à vous contacter pour la vie de l'association (rendez-vous, maraudes, assemblée générale), et à tenir la comptabilité.</p>
     <h3>Les membres</h3>
     <p>Pour les membres, le comité tient aussi à jour les présences aux activités et le suivi des cotisations.</p>
+    <h3>L'espace membre</h3>
+    <p>Chaque membre peut se connecter à son espace membre avec son adresse e-mail, sans mot de passe : un lien de connexion lui est envoyé. Il y voit uniquement ses propres données (coordonnées, cotisations, factures, quittances, bulletin d'adhésion) et peut demander la correction de son adresse ou de son téléphone ; la modification est enregistrée par l'espace comité. Personne d'autre ne peut lire ces informations, à part les membres du comité.</p>
     <h3>Vos messages</h3>
     <p>Si vous nous écrivez par e-mail ou sur Instagram, nous utilisons vos coordonnées et votre message uniquement pour vous répondre, par exemple pour organiser un don de vêtements.</p>
     <h3>Les personnes rencontrées pendant les maraudes</h3>
     <p>Conformément à notre <a href="charte.html">charte éthique et de valeurs</a>, nous ne publions aucune image, vidéo ou témoignage d'une personne rencontrée sans son autorisation préalable.</p>
 
     <h2 id="acces">Qui y a accès</h2>
-    <p>Seuls les membres du comité ont accès aux données des membres et des demandes d'adhésion, chacun avec un compte personnel protégé par mot de passe. Nous faisons appel à des prestataires techniques, qui traitent les données uniquement pour notre compte :</p>
+    <p>Seuls les membres du comité ont accès aux données des membres et des demandes d'adhésion, chacun avec un compte personnel protégé par mot de passe. Chaque membre voit en plus ses propres données dans son espace membre. Nous faisons appel à des prestataires techniques, qui traitent les données uniquement pour notre compte :</p>
     <div class="tab"><table>
       <thead><tr><th scope="col">Prestataire</th><th scope="col">Rôle</th><th scope="col">Pays</th></tr></thead>
       <tbody>
         <tr><td>Google (Firebase)</td><td>Base de données des membres et des demandes, préparation des e-mails envoyés par l'association (confirmations, factures, quittances)</td><td>Suisse (Zurich)</td></tr>
-        <tr><td>Google (Firebase Authentication)</td><td>Connexion des comptes du comité (adresse e-mail, mot de passe chiffré) ; ne concerne pas les membres</td><td>Possiblement hors de Suisse (UE, États-Unis)</td></tr>
+        <tr><td>Google (Firebase Authentication)</td><td>Connexion des comptes du comité (adresse e-mail, mot de passe chiffré) et connexion des membres à leur espace (adresse e-mail, date de dernière connexion)</td><td>Possiblement hors de Suisse (UE, États-Unis)</td></tr>
         <tr><td>Infomaniak</td><td>Messagerie e-mail contact@gefais.ch et envoi des e-mails de l'association</td><td>Suisse</td></tr>
         <tr><td>GitHub</td><td>Hébergement des pages du site (aucune donnée de formulaire)</td><td>États-Unis</td></tr>
       </tbody>
@@ -850,6 +852,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
       <li><strong>Membres</strong> : pendant toute la durée de l'adhésion, puis supprimées dans les douze mois après la fin de l'adhésion.</li>
       <li><strong>Pièces comptables</strong> (cotisations, dons) : dix ans, comme l'exige le Code des obligations.</li>
       <li><strong>Messages</strong> : le temps nécessaire pour y répondre et en assurer le suivi.</li>
+      <li><strong>Espace membre</strong> : supprimé automatiquement quand la personne n'est plus membre ; les demandes de correction sont effacées dès qu'elles ont été enregistrées.</li>
     </ul>
 
     <h2 id="droits">Vos droits</h2>
@@ -866,12 +869,13 @@ body.menu-open .haut{opacity:0;pointer-events:none}
     <ul>
       <li><strong>Aucun cookie publicitaire ni outil de statistiques.</strong> Nous ne suivons pas votre navigation.</li>
       <li>Après l'envoi d'une demande d'adhésion, votre navigateur garde seulement l'heure de cet envoi, pour éviter les envois en double. Cette information ne nous est pas transmise.</li>
+      <li>Dans l'espace membre, votre navigateur garde votre adresse e-mail le temps de la connexion, puis votre session, jusqu'à ce que vous vous déconnectiez.</li>
       <li>Pour afficher les pages, votre navigateur charge des polices de caractères depuis les serveurs de Google, et le formulaire d'adhésion charge un outil de création de PDF depuis le service cdnjs (Cloudflare). Ces prestataires voient alors votre adresse IP, comme pour tout site web.</li>
       <li>Les liens vers Instagram vous mènent sur un service tiers, qui applique ses propres règles de confidentialité.</li>
     </ul>
 
     <h2 id="securite">Sécurité</h2>
-    <p>Le site est servi en HTTPS. Les données des membres sont accessibles uniquement aux comptes du comité, et les règles de la base de données empêchent le public de les lire ou de les modifier.</p>
+    <p>Le site est servi en HTTPS. Les données des membres sont accessibles uniquement aux comptes du comité ; chaque membre ne peut lire que sa propre fiche, après avoir confirmé son adresse e-mail. Les règles de la base de données empêchent le public de les lire ou de les modifier.</p>
 
     <h2 id="mentions">Mentions légales</h2>
     <p><strong>Éditeur du site</strong> : Association GE-FAIS, association à but non lucratif au sens des articles 60 et suivants du Code civil suisse. Chemin des Raclerets 14, 1284 Chancy, Suisse. <a href="mailto:contact@gefais.ch">contact@gefais.ch</a></p>
@@ -927,7 +931,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
     </div>
     <div class="foot-bottom">
       <span>© 2026 Association GE-FAIS · Association à but non lucratif, Genève</span>
-      <span><a href="confidentialite.html">Confidentialité et mentions légales</a> · <a href="gestion/">Accès comité</a></span>
+      <span><a href="confidentialite.html">Confidentialité et mentions légales</a> · <a href="espace/">Espace membre</a> · <a href="gestion/">Accès comité</a></span>
     </div>
   </div>
 </footer>
