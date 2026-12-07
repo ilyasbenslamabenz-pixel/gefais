@@ -690,6 +690,18 @@ body.menu-open .haut{opacity:0;pointer-events:none}
   .site-header .bar,.site-header.is-scrolled .bar{height:58px}
 }
 </style>
+<style id="tete-photo">
+/* En-tête des pages intérieures : même ambiance photo que l'accueil */
+.page-tete{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#141018;min-height:min(64vh,580px);display:flex;align-items:flex-end;padding-bottom:clamp(44px,5.5vw,72px)}
+.page-tete::before{content:"";position:absolute;inset:0;z-index:-2;background:url(images/geneve-jet-deau.webp) var(--tete-pos,center 62%)/cover no-repeat}
+.page-tete::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,16,.5) 0%,rgba(12,10,16,.2) 34%,rgba(12,10,16,.82) 100%),radial-gradient(ellipse 72% 62% at 22% 80%,rgba(10,8,14,.55) 0%,rgba(10,8,14,0) 75%)}
+.page-tete h1{color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.page-tete p.lead{color:rgba(255,255,255,.94);text-shadow:0 1px 16px rgba(0,0,0,.4)}
+.page-tete .fil,.page-tete .fil a{color:rgba(255,255,255,.82)}
+.page-tete a:focus-visible{outline-color:#fff}
+.page-tete.aide-tete,.page-tete.doc-tete{min-height:0}
+@media (max-width:960px){.page-tete{min-height:min(58vh,480px)}.page-tete.aide-tete,.page-tete.doc-tete{min-height:0}}
+</style>
 </head>
 <body class="sous-page">
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -747,7 +759,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
 
 
 <main id="contenu">
-<section class="page-tete">
+<section class="page-tete" style="--tete-pos:55% 35%">
   <div class="wrap">
     <p class="fil"><a href="accueil.html">Accueil</a> / Questions</p>
     <h1>Questions fréquentes</h1>
@@ -775,7 +787,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
         </details>
         <details>
           <summary>Quelle différence entre membre actif et membre actif suisse&nbsp;? <span class="pm" aria-hidden="true"></span></summary>
-          <div class="ans"><p>Les deux statuts permettent de participer pleinement aux activités. Le statut de membre actif suisse concerne les personnes de nationalité suisse, avec une présence attendue à 40 % des rendez-vous, contre 80 % pour le statut de membre actif.</p></div>
+          <div class="ans"><p>Les deux statuts permettent de participer pleinement aux activités. Seule la présence attendue change : 80 % des rendez-vous pour le membre actif, 40 % pour le membre actif suisse.</p></div>
         </details>
         <details>
           <summary>Je n'ai pas beaucoup de temps. Puis-je quand même soutenir l'association&nbsp;? <span class="pm" aria-hidden="true"></span></summary>
