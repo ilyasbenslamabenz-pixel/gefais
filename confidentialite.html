@@ -751,7 +751,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
 .page-tete{padding:clamp(140px,15vw,190px) 0 clamp(40px,5vw,64px)}
 .page-tete .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:clamp(32px,4.5vw,64px);align-items:end}
 .page-tete .wrap>*{grid-column:1}
-.page-tete .wrap::after{content:"";grid-column:2;grid-row:1/span 3;align-self:center;aspect-ratio:4/3;border-radius:28px;background:linear-gradient(0deg,rgba(12,10,16,.22),rgba(12,10,16,0) 45%),url(images/geneve-jet-deau.webp) var(--tete-pos,center)/cover no-repeat;box-shadow:0 30px 60px -30px rgba(20,16,26,.45)}
+.page-tete .wrap::after{content:"";grid-column:2;grid-row:1/span 3;align-self:center;aspect-ratio:4/3;border-radius:28px;background:linear-gradient(0deg,rgba(12,10,16,.22),rgba(12,10,16,0) 45%),var(--tete-img,url(images/geneve-jet-deau.webp)) var(--tete-pos,center)/cover no-repeat;box-shadow:0 30px 60px -30px rgba(20,16,26,.45)}
 @media (max-width:860px){
   .page-tete .wrap{grid-template-columns:minmax(0,1fr)}
   .page-tete .wrap::after{grid-column:1;grid-row:auto;aspect-ratio:16/9;border-radius:20px;margin-top:28px}
