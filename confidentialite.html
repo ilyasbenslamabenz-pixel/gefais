@@ -747,16 +747,16 @@ body.menu-open .haut{opacity:0;pointer-events:none}
 }
 </style>
 <style id="tete-photo">
-/* En-tête des pages intérieures : même ambiance photo que l'accueil */
-.page-tete{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#141018;min-height:min(64vh,580px);display:flex;align-items:flex-end;padding-bottom:clamp(44px,5.5vw,72px)}
-.page-tete::before{content:"";position:absolute;inset:0;z-index:-2;background:url(images/geneve-jet-deau.webp) var(--tete-pos,center 62%)/cover no-repeat}
-.page-tete::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(12,10,16,.5) 0%,rgba(12,10,16,.2) 34%,rgba(12,10,16,.82) 100%),radial-gradient(ellipse 72% 62% at 22% 80%,rgba(10,8,14,.55) 0%,rgba(10,8,14,0) 75%)}
-.page-tete h1{color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.35)}
-.page-tete p.lead{color:rgba(255,255,255,.94);text-shadow:0 1px 16px rgba(0,0,0,.4)}
-.page-tete .fil,.page-tete .fil a{color:rgba(255,255,255,.82)}
-.page-tete a:focus-visible{outline-color:#fff}
-.page-tete.aide-tete,.page-tete.doc-tete{min-height:0}
-@media (max-width:960px){.page-tete{min-height:min(58vh,480px)}.page-tete.aide-tete,.page-tete.doc-tete{min-height:0}}
+/* En-tête des pages intérieures : titre à gauche, photo encadrée à droite (rappel de l'accueil) */
+.page-tete{padding:clamp(140px,15vw,190px) 0 clamp(40px,5vw,64px)}
+.page-tete .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:clamp(32px,4.5vw,64px);align-items:end}
+.page-tete .wrap>*{grid-column:1}
+.page-tete .wrap::after{content:"";grid-column:2;grid-row:1/span 3;align-self:center;aspect-ratio:4/3;border-radius:28px;background:linear-gradient(0deg,rgba(12,10,16,.22),rgba(12,10,16,0) 45%),url(images/geneve-jet-deau.webp) var(--tete-pos,center)/cover no-repeat;box-shadow:0 30px 60px -30px rgba(20,16,26,.45)}
+@media (max-width:860px){
+  .page-tete .wrap{grid-template-columns:minmax(0,1fr)}
+  .page-tete .wrap::after{grid-column:1;grid-row:auto;aspect-ratio:16/9;border-radius:20px;margin-top:28px}
+  .page-tete.aide-tete .wrap::after{display:none}
+}
 </style>
 </head>
 <body class="sous-page">
@@ -815,7 +815,7 @@ body.menu-open .haut{opacity:0;pointer-events:none}
 
 
 <main id="contenu">
-<section class="page-tete doc-tete" style="--tete-pos:80% 45%">
+<section class="page-tete doc-tete" style="--tete-pos:65% 50%">
   <div class="wrap">
     <p class="fil"><a href="accueil.html">Accueil</a> / Confidentialité</p>
     <h1 id="titre">Confidentialité et mentions légales</h1>
